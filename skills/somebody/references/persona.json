@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "generator": 1,
+  "kind": "persona",
+  "id": "stage-crew",
+  "name": "Kai’s theatre",
+  "owner": "Kai, volunteer stage manager in Glasgow",
+  "historyMonths": 3,
+  "locale": "en_GB",
+  "timeZone": "Europe/London",
+  "anchor": "2026-05-08",
+  "seed": 42,
+  "contacts": [
+    {"id": "rowan", "givenName": "Rowan", "familyName": "Hall", "phones": ["+447700900163"]}
+  ],
+  "events": [
+    {
+      "id": "tech",
+      "title": "Lighting cues with Rowan",
+      "start": "2026-02-11T18:30",
+      "minutes": 90,
+      "place": {"name": "Clyde Studio"},
+      "contactIDs": ["rowan"],
+      "recurrence": {
+        "through": "2026-05-06",
+        "weekdays": [3],
+        "except": ["2026-04-01"],
+        "include": ["2026-03-31"]
+      }
+    },
+    {
+      "id": "premiere",
+      "title": "The Last Ferry · opening night",
+      "start": "2026-05-09T19:00",
+      "minutes": 120,
+      "place": {"name": "Clyde Studio"},
+      "contactIDs": ["rowan"]
+    }
+  ],
+  "media": [
+    {"id": "lighting", "template": "date", "title": "Lighting test", "eventID": "tech", "offsetMinutes": 25},
+    {
+      "id": "flyer",
+      "template": "poster",
+      "title": "The Last Ferry",
+      "detail": "Opening night",
+      "value": "19:00",
+      "displayDate": "2026-05-09",
+      "place": {"name": "Clyde Studio"},
+      "capturedAt": "2026-05-07T16:20",
+      "eventID": "premiere",
+      "favorite": true
+    }
+  ],
+  "reminders": [
+    {
+      "id": "send-flyer",
+      "title": "Send Rowan the opening night poster",
+      "due": "2026-05-08T12:00",
+      "contactID": "rowan",
+      "eventID": "premiere",
+      "mediaID": "flyer"
+    }
+  ]
+}

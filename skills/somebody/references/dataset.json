@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "generator": 1,
+  "kind": "dataset",
+  "id": "harbour",
+  "name": "Harbour",
+  "locale": "en_CA",
+  "timeZone": "America/Vancouver",
+  "anchor": "2026-06-02",
+  "seed": 81,
+  "media": [
+    {
+      "id": "dusk",
+      "template": "clip",
+      "capturedAt": "2026-05-31T21:15",
+      "favorite": true,
+      "place": {"name": "Coal Harbour", "latitude": 49.291, "longitude": -123.124}
+    },
+    {
+      "id": "dawn",
+      "template": "date",
+      "capturedAt": "2026-06-01T05:40"
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+import Foundation
+
+struct Validation: Encodable {
+    let status = "valid"
+    let version = CLI.version
+    let profilePath: String
+    let summary: Summary
+    let plan: Plan
+}
+
+struct Failure: Encodable {
+    let status = "failed"
+    let version = CLI.version
+    let profilePath: String?
+    let errors: [String]
+    let nextStep: String
+}
+
+@main
+enum CLI {
+    static let version = "1.0.0"
+    static let help = """
+        Somebody \(version) — an iOS Simulator somebody has already lived in.
+
+        somebody validate PROFILE.json [--json]
+        somebody install vanya|PROFILE.json [--new] [--json]
+        somebody --version
+
+        validate   Expand the profile locally without contacting Simulator.
+        install    Open a dedicated iPhone and verify its records.
+        --new      Create a separate copy, keeping the primary iPhone intact.
+        --json     Write one JSON result to stdout and progress to stderr.
+        """
+
+    static func main() async {
+        let args = Array(CommandLine.arguments.dropFirst())
+        let json = args.contains("--json")
+        var path: String?
+        do {
+            if args == ["--version"] { print(version); return }
+            if args == ["--help"] || args == ["-h"] { print(help); return }
+            let positional = args.filter { $0 != "--json" && $0 != "--new" }
+            guard positional.count == 2, !positional[1].hasPrefix("-"),
+                  !args.contains("--new") || positional[0] == "install" else { throw Problem(help) }
+            let source = positional[1]
+            let url = URL(fileURLWithPath: source).standardizedFileURL
+            path = source == "vanya" ? nil : url.path
+            switch positional[0] {
+            case "validate":
+                let (profile, _) = try Profile.read(from: url)
+                let plan = try Planner.expand(profile)
+                let summary = try Summary(plan, profile: profile)
+                if json { try output(Validation(profilePath: url.path, summary: summary, plan: plan)) }
+                else { print("Valid · \(url.path)\n\(summary.overview)") }
+            default: throw Problem(help)
+            }
+        } catch {
+            let failure = Failure(profilePath: path, errors: [error.localizedDescription], nextStep: "Check the input and retry.")
+            if json { try? output(failure) } else { progress(error.localizedDescription) }
+            exit(1)
+        }
+    }
+
+    static func output(_ value: some Encodable) throws {
+        var data = try JSON.encode(value)
+        data.append(0x0a)
+        FileHandle.standardOutput.write(data)
+    }
+
+    static func progress(_ message: String) {
+        FileHandle.standardError.write(Data((message + "\n").utf8))
+    }
+}
