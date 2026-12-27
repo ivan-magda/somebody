@@ -1,0 +1,163 @@
+import Foundation
+
+struct Installer {
+    let registry: Registry
+    let input: Input
+    let new: Bool
+    private let files = FileManager.default
+    private let environment = ProcessInfo.processInfo.environment
+
+    func run() async -> Report {
+        let start = ContinuousClock.now
+        var report = Report(input)
+        do {
+            let lock = try registry.lock(input.digest)
+            defer { withExtendedLifetime(lock) {} }
+            CLI.progress(input.summary.overview)
+            let simulator = try await Simulator.preflight()
+            let previous = try new ? nil : registry.primary(input.digest)
+            let token = UUID()
+            let name = previous?.device.name ?? "Somebody · \(input.plan.name) · \(token.uuidString.prefix(6))"
+            CLI.progress("\(name) · preparing dedicated iPhone")
+            var installation: Installation
+            if var existing = previous {
+                report.device = existing.device
+                existing.device = try await simulator.existing(existing.device)
+                installation = existing
+            } else {
+                let device = try await simulator.create(named: name)
+                report.device = device
+                let binding = Binding(udid: device.udid, token: token, digest: input.digest)
+                installation = Installation(binding: binding, device: device)
+                try registry.save(installation, new: new)
+            }
+
+            let device = installation.device
+            report.device = device
+            CLI.progress("\(device.label) · waiting for iOS \(device.iOS)")
+            try await simulator.open(device)
+            let first = !installation.initialized
+            if first {
+                try await simulator.installHelper(on: device)
+            } else {
+                // If a previous CLI died, its helper may still be finishing a
+                // transaction. Never write to its receipt from this process.
+                report.status = .partial
+                try await checkOwnership(installation, on: simulator)
+                await simulator.stop(on: device)
+                try await simulator.installHelper(on: device)
+            }
+
+            let handoff = Handoff(documents: try await simulator.documents(on: device), run: UUID())
+            if first && !files.fileExists(atPath: handoff.receipt.path) {
+                try JSON.encode(Receipt(binding: installation.binding))
+                    .write(to: handoff.receipt, options: .withoutOverwriting)
+            }
+            let receipt = try JSON.read(Receipt.self, at: handoff.receipt).checked(installation.binding)
+            report.observe(Snapshot(plan: input.plan, receipt: receipt))
+            if first {
+                // Mark initialized before the first launch. Losing app data from
+                // here on must never look like an empty, writable installation.
+                installation.initialized = true
+                try registry.save(installation, new: new)
+                if environment["SOMEBODY_PERMISSIONS"] != "prompt" {
+                    await simulator.grantInitialAccess(input.plan.stores, on: device)
+                }
+            }
+
+            try files.createDirectory(at: handoff.folder, withIntermediateDirectories: false)
+            defer { try? files.removeItem(at: handoff.folder) }
+            if receipt.saved[Store.photos.rawValue] == nil {
+                report.stagedMediaBytes = try await stageMedia(in: handoff.folder, device: device)
+            }
+            let request = Request(binding: installation.binding, plan: input.plan)
+            try JSON.write(request, to: handoff.request)
+            CLI.progress("\(device.label) · starting verification helper")
+            do {
+                try await simulator.start(handoff.run, on: device)
+                try await wait(handoff, on: device, report: &report)
+            } catch {
+                await simulator.stop(on: device)
+                if let last = try? JSON.read(Snapshot.self, at: handoff.progress) {
+                    report.observe(last)
+                }
+                if let final = try? JSON.read(Receipt.self, at: handoff.receipt), final.saved.isEmpty {
+                    report.status = .failed
+                } else {
+                    report.status = .partial
+                }
+                throw error
+            }
+        } catch {
+            report.errors.append(error.localizedDescription)
+        }
+        report.finish(since: start)
+        return report
+    }
+
+    private func checkOwnership(_ installation: Installation, on simulator: Simulator) async throws {
+        do {
+            let folder = try await simulator.documents(on: installation.device)
+            let file = folder.appendingPathComponent("Somebody.json")
+            _ = try JSON.read(Receipt.self, at: file).checked(installation.binding)
+        } catch {
+            throw Problem("Cannot verify this iPhone’s receipt. No records were added. Use --new. \(error.localizedDescription)")
+        }
+    }
+
+    private func stageMedia(in folder: URL, device: Device) async throws -> Int {
+        var bytes = 0
+        for (i, item) in input.plan.media.enumerated() {
+            if i % 25 == 0 || item.isVideo {
+                CLI.progress("\(device.name) · preparing media \(i + 1)/\(input.plan.media.count)")
+            }
+            let url = folder.appendingPathComponent(item.filename)
+            if let name = item.asset {
+                let source = try Resources.asset(named: name, field: item.id + ".asset")
+                try files.copyItem(at: source, to: url)
+            } else {
+                try await MediaRenderer.render(item, in: input.plan, to: url)
+            }
+            guard let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > 0 else {
+                throw Problem(item.id, "missing or empty media file")
+            }
+            bytes += size
+            guard bytes <= Planner.maxBytes else { throw Problem(item.id, "rendered media exceeds 512 MiB") }
+        }
+        return bytes
+    }
+
+    private func wait(_ handoff: Handoff, on device: Device, report: inout Report) async throws {
+        let permissionLimit = environment["SOMEBODY_PERMISSION_TIMEOUT"].flatMap(Int.init) ?? 180
+        var last = ContinuousClock.now
+        var message = ""
+        var waitingForPermission = false
+        defer { if waitingForPermission { report.permissionSeconds += last.duration(to: .now).seconds } }
+        while true {
+            let failure = handoff.folder.appendingPathComponent("error.json")
+            if files.fileExists(atPath: failure.path) {
+                throw Problem(try JSON.read(String.self, at: failure))
+            }
+            if files.fileExists(atPath: handoff.progress.path) {
+                let snapshot = try JSON.read(Snapshot.self, at: handoff.progress)
+                if snapshot.message != message {
+                    if waitingForPermission { report.permissionSeconds += last.duration(to: .now).seconds }
+                    waitingForPermission = snapshot.stores.values.contains { $0.status == .permission }
+                    last = .now
+                    message = snapshot.message
+                    CLI.progress("\(device.name) · \(message)")
+                }
+                if snapshot.done {
+                    report.observe(snapshot)
+                    return
+                }
+            }
+            let limit = waitingForPermission ? max(1, min(3600, permissionLimit)) : 180
+            if last.duration(to: .now) >= .seconds(limit) {
+                let step = message.isEmpty ? "waiting for helper launch" : message
+                throw Problem("Timed out on \(device.label) after \(limit)s. Last step: \(step) Check permissions or restart this iPhone and retry.")
+            }
+            try await Task.sleep(for: .milliseconds(150))
+        }
+    }
+}

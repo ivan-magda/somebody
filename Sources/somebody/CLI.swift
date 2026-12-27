@@ -52,6 +52,15 @@ enum CLI {
                 let summary = try Summary(plan, profile: profile)
                 if json { try output(Validation(profilePath: url.path, summary: summary, plan: plan)) }
                 else { print("Valid · \(url.path)\n\(summary.overview)") }
+            case "install":
+                let new = args.contains("--new")
+                let registry = try Registry(home: Registry.home)
+                let file = source == "vanya" ? try registry.vanya(new: new, now: Date()) : url
+                path = file.path
+                let input = try Input(file)
+                let report = await Installer(registry: registry, input: input, new: new).run()
+                if json { try output(report) } else { print(report.description) }
+                exit(report.status.exitCode)
             default: throw Problem(help)
             }
         } catch {
