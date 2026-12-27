@@ -67,7 +67,9 @@ struct Import {
         if receipt.saved[key] == nil {
             receipt.saved[key] = Saved()
             receipt.pending.insert(key)
-            try JSON.write(receipt, to: handoff.receipt)
+            // Contacts and EventKit can still fail during preparation. They
+            // persist the pending entry in a throwing hook just before commit.
+            if store == .photos { try JSON.write(receipt, to: handoff.receipt) }
             result.status = .writing
             result.attempted = true
             snapshot.stores[key] = result
@@ -80,6 +82,14 @@ struct Import {
                 // A daemon may have committed even if the reply never arrived.
                 // Keep candidate IDs and continue checking the other stores.
                 receipt = try JSON.read(Receipt.self, at: handoff.receipt).checked(receipt.binding)
+                if receipt.saved[key] == nil {
+                    result.attempted = false
+                    result.status = .failed
+                    result.errors.append(error.localizedDescription)
+                    snapshot.stores[key] = result
+                    try await publish("\(key): \(error.localizedDescription)")
+                    return
+                }
                 result.errors.append("Write unconfirmed: \(error.localizedDescription)")
             }
         }

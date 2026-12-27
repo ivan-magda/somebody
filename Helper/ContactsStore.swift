@@ -31,7 +31,7 @@ enum ContactsStore {
         guard !saved.ids.isEmpty else { return [:] }
         let keys = [
             CNContactGivenNameKey, CNContactFamilyNameKey, CNContactNicknameKey, CNContactOrganizationNameKey,
-            CNContactPhoneNumbersKey, CNContactEmailAddressesKey, CNContactImageDataAvailableKey,
+            CNContactPhoneNumbersKey, CNContactEmailAddressesKey, CNContactImageDataKey,
         ] as [CNKeyDescriptor]
         let request = CNContactFetchRequest(keysToFetch: keys)
         request.unifyResults = false
@@ -56,7 +56,7 @@ enum ContactsStore {
             check(contact.organizationName == person.organization ?? "", "organization")
             check(contact.phoneNumbers.map(\.value.stringValue) == person.phones ?? [], "phones")
             check(contact.emailAddresses.map { $0.value as String } == person.emails ?? [], "emails")
-            check(contact.imageDataAvailable == person.avatar ?? false, "avatar")
+            check(contact.imageData == (person.avatar == true ? avatar(person) : nil), "avatar")
         }
         return differences
     }

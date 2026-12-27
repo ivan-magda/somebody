@@ -59,6 +59,7 @@ enum PhotosStore {
                 differences[id] = ["media type changed"]
                 continue
             }
+            if asset.hasAdjustments { differences[id, default: []].append("content edited") }
             if asset.pixelWidth == 0 || asset.pixelHeight == 0 {
                 differences[id, default: []].append("invalid dimensions")
             }
