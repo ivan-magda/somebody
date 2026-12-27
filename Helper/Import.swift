@@ -58,7 +58,7 @@ struct Import {
         do {
             try await Access.require(store)
         } catch {
-            result.status = result.attempted ? .uncertain : .denied
+            result.status = .denied
             result.errors.append(error.localizedDescription)
             snapshot.stores[key] = result
             try await publish("\(key): \(error.localizedDescription)")

@@ -74,12 +74,17 @@ struct PlannerTests {
                 recurrence: Recurrence(through: "2026-09-20", weekdays: [7], ordinal: 1,
                                        except: ["2026-09-06"], include: ["2026-09-07"])
             )],
+            reminders: [ReminderSpec(
+                id: "send", title: "Send photo", eventID: "shoot.2026-09-07", mediaID: "shot.2026-09-07"
+            )],
             media: [MediaSpec(id: "shot", template: .date, offsetMinutes: 12, eventID: "shoot")]
         )
         let plan = try Planner.expand(input)
         let clock = try ProfileClock(input.timeZone)
         #expect(plan.events.count == 36)
         #expect(plan.media.count == 36)
+        #expect(plan.reminders.first?.eventID == plan.events.last?.id)
+        #expect(plan.reminders.first?.mediaID == plan.media.last?.id)
         #expect(plan.media.suffix(2).map { clock.day($0.capturedAt) } == ["2026-08-02", "2026-09-07"])
         #expect(zip(plan.media, plan.events).allSatisfy { image, event in
             image.place == park && image.eventID == event.id && image.capturedAt == event.start.addingTimeInterval(720)

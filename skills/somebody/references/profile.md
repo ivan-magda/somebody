@@ -26,7 +26,7 @@ Use any combination of the following top-level arrays.
 
 **events** — Give `title`, local `start` and duration `minutes` (1–10080). Optional `place`, `notes`, `contactIDs` array of distinct IDs and `recurrence`. The recurrence object needs an inclusive end date `through` within 36 months and a `weekdays` array (Monday 1 through Sunday 7). Optional `ordinal` 1–5 selects that occurrence of the weekday per month. To move an occurrence, remove the original with `except` and add the replacement with `include`. Both take distinct dates within the interval. A date cannot be both removed and added. The date in `start` sets the inclusive lower bound and its time applies to every occurrence.
 
-**reminders** — Give `title`. Omit `due` for an undated task or supply a date or local date-time. Omit `completedAt` for an open task or supply a local date-time to mark when finished. Optional `notes`, `contactID`, `eventID`, `mediaID` link to individual records.
+**reminders** — Give `title`. Omit `due` for an undated task or supply a date or local date-time. Omit `completedAt` for an open task or supply a local date-time to mark when finished. Optional `notes`, `contactID`, `eventID`, `mediaID` link to individual records. For a recurring event or its linked media, use the expanded ID `<id>.YYYY-MM-DD` from the plan, using the new date after a move. For generated contacts and monthly series, copy the specific expanded IDs from the plan too.
 
 **media** — Give a `template` and exactly one timing method.
 

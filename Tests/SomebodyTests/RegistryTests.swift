@@ -112,3 +112,20 @@ extension RegistryTests {
         }
     }
 }
+
+extension RegistryTests {
+    @Test func restoredAccessCanOnlyBeRetriedOnPrimary() throws {
+        let source = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "skills/somebody/references/dataset.json")
+        var report = try Report(Input(source))
+        report.status = .partial
+        report.stores["photos"]?.status = .denied
+        report.stores["photos"]?.attempted = true
+        report.finish(since: .now, recovery: .primary)
+        #expect(report.nextStep.contains("Settings"))
+        #expect(report.nextStep.contains("Photos"))
+        report.finish(since: .now, recovery: .copy)
+        #expect(report.nextStep.hasSuffix(" --new"))
+        #expect(!report.nextStep.contains("Settings"))
+    }
+}

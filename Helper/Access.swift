@@ -44,8 +44,8 @@ enum Access {
             }
             let status = EKEventStore.authorizationStatus(for: type)
             guard status == .fullAccess else {
-                let reason = status == .writeOnly ? "write-only access" : "access denied or restricted"
-                throw Problem(store.rawValue, "\(reason). Full access is needed to check saved records.")
+                let reason = status == .writeOnly ? "Calendar access is write-only" : "Access denied or restricted"
+                throw Problem("\(reason). Full access is needed to check saved records.")
             }
         }
     }

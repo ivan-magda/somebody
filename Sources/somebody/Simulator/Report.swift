@@ -50,11 +50,17 @@ struct Report: Encodable {
             nextStep = "To create a replacement primary from these dates, run \(retry) --recreate"
             return
         }
+        let denied = Store.allCases.filter { stores[$0.rawValue]?.status == .denied }
+        if !denied.isEmpty {
+            let names = denied.map { $0.rawValue.capitalized }.joined(separator: ", ")
+            nextStep = "Give Somebody full access to \(names) in Settings → Apps → Somebody on this iPhone. Retry with \(retry)"
+            return
+        }
         switch status {
         case .ready:
             nextStep = "Select \(device?.name ?? summary.name) in Xcode and run your app. It will request its own permissions."
         case .partial:
-            nextStep = "Existing records are preserved. Resolve access issues and recheck with \(retry). For a clean copy use \(retry) --new"
+            nextStep = "Existing records are preserved. Recheck with \(retry). For a clean copy use \(retry) --new"
         case .failed:
             nextStep = "Check the error and retry with \(retry)"
         }

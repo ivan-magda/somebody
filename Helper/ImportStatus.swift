@@ -44,7 +44,11 @@ struct ImportStatus: View {
                         Text("See the report on your Mac for affected records and next steps.")
                         if snapshot.stores.values.contains(where: { $0.status == .denied }),
                            let url = URL(string: UIApplication.openSettingsURLString) {
-                            Link("Review access in Settings", destination: url)
+                            VStack(alignment: .leading, spacing: 6) {
+                                Link("Review access in Settings", destination: url)
+                                Text("If Settings opens on the main screen, choose Apps → Somebody.")
+                                    .font(.footnote).foregroundStyle(.secondary)
+                            }
                         }
                     }
                 }
