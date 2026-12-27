@@ -36,10 +36,10 @@ struct ProfileClock {
             hour: Int(match.4 ?? "00"), minute: Int(match.5 ?? "00"), second: Int(match.6 ?? "00")
         )
         guard (1900...2099).contains(parts.year!), let date = calendar.date(from: parts),
-              parts.isValidDate(in: calendar), day(date) == text.prefix(10) else {
+              (dateOnly || parts.isValidDate(in: calendar)), day(date) == text.prefix(10) else {
             throw Problem(field, "invalid date or local time '\(text)' (years 1900–2099)")
         }
-        if dateOnly { return date }
+        if dateOnly { return calendar.startOfDay(for: date) }
         // Foundation otherwise silently moves times across a DST gap or selects
         // one of two instants during a fall-back transition.
         guard local(date) == (text.count == 16 ? text + ":00" : text),

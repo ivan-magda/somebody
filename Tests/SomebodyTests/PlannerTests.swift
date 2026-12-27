@@ -125,3 +125,46 @@ struct PlannerTests {
         #expect(error.localizedDescription.contains(pair.1))
     }
 }
+
+extension PlannerTests {
+    @Test func midnightTransitionPreservesCalendarDays() throws {
+        let input = Profile(
+            kind: .dataset, id: "santiago", locale: "es", timeZone: "America/Santiago",
+            anchor: "2026-09-06", seed: 1,
+            events: [EventSpec(
+                id: "run", title: "Run", start: "2026-09-01T18:00", minutes: 45,
+                recurrence: Recurrence(through: "2026-09-30", weekdays: Array(1...7))
+            )],
+            reminders: [ReminderSpec(id: "call", title: "Call", due: "2026-09-06")],
+            media: [MediaSpec(id: "runner", template: .date, offsetMinutes: 5, eventID: "run")]
+        )
+        let plan = try Planner.expand(input)
+        #expect(plan.events.count == 30)
+        #expect(plan.media.last?.id == "runner.2026-09-30")
+        let clock = try ProfileClock(plan.timeZone)
+        let due = try #require(plan.reminders.first?.due)
+        #expect(clock.day(due) == "2026-09-06")
+        #expect(throws: Problem.self) { try clock.parse("2026-09-06T00:15", field: "due") }
+        #expect(throws: Problem.self) { try clock.parse("2026-02-30", field: "anchor", dateOnly: true) }
+    }
+
+    @Test func conflictingExceptions() {
+        var input = profile
+        input.events = [EventSpec(
+            id: "meet", title: "Meet", start: "2026-09-01T18:00", minutes: 60,
+            recurrence: Recurrence(through: "2026-09-30", weekdays: [7],
+                                   except: ["2026-09-06"], include: ["2026-09-06"])
+        )]
+        #expect(throws: Problem.self) { try Planner.expand(input) }
+    }
+
+    @Test func preservesJoinersAndQuotedColons() throws {
+        var input = profile
+        input.contacts = [Person(id: "one", givenName: "علی‌رضا", nickname: #"👨‍👩‍👧 "family": \ "#)]
+        let data = try JSON.encode(input)
+        let plan = try Planner.expand(Profile.decode(data))
+        #expect(plan.contacts == input.contacts)
+        let duplicate = Data(#"{"seed":0,"#.utf8) + data.dropFirst()
+        #expect(throws: Problem.self) { try Profile.decode(duplicate) }
+    }
+}

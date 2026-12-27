@@ -21,7 +21,10 @@ extension Profile {
             // with the decoded shape before allowing such omissions to reach iOS.
             let raw = try JSONSerialization.jsonObject(with: data)
             let shape = try JSONSerialization.jsonObject(with: JSON.encode(profile))
-            try checkKeys(raw, shape, path: "profile")
+            let fields = try checkKeys(raw, shape, path: "profile")
+            guard keyCount(in: data) == fields else {
+                throw Problem("profile", "duplicate JSON property, use each key only once")
+            }
             return profile
         } catch DecodingError.keyNotFound(let key, let context) {
             throw Problem(field(context.codingPath + [key]), "required field missing")
@@ -36,19 +39,39 @@ extension Profile {
         "profile" + path.map { key in key.intValue.map { "[\($0)]" } ?? ".\(key.stringValue)" }.joined()
     }
 
-    private static func checkKeys(_ raw: Any, _ shape: Any, path: String) throws {
+    /// After JSON syntax validation, every unquoted colon denotes one key.
+    /// Foundation collapses duplicates before Decodable can inspect them.
+    private static func keyCount(in data: Data) -> Int {
+        var count = 0
+        var quoted = false
+        var escaped = false
+        for byte in data {
+            if escaped { escaped = false; continue }
+            switch byte {
+            case 0x5c where quoted: escaped = true
+            case 0x22: quoted.toggle()
+            case 0x3a where !quoted: count += 1
+            default: break
+            }
+        }
+        return count
+    }
+
+    private static func checkKeys(_ raw: Any, _ shape: Any, path: String) throws -> Int {
+        var count = 0
         if let values = raw as? [String: Any], let fields = shape as? [String: Any] {
             for key in values.keys.sorted() {
                 let fullPath = "\(path).\(key)"
                 guard let child = fields[key] else {
                     throw Problem(fullPath, "unknown or null field, omit unused properties")
                 }
-                try checkKeys(values[key] as Any, child, path: fullPath)
+                count += 1 + (try checkKeys(values[key] as Any, child, path: fullPath))
             }
         } else if let values = raw as? [Any], let array = shape as? [Any] {
             for (index, pair) in zip(values, array).enumerated() {
-                try checkKeys(pair.0, pair.1, path: "\(path)[\(index)]")
+                count += try checkKeys(pair.0, pair.1, path: "\(path)[\(index)]")
             }
         }
+        return count
     }
 }

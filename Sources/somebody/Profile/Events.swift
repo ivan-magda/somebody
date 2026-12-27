@@ -53,17 +53,18 @@ extension Planner {
             if weekdays.contains(weekday), rule.ordinal == nil || rule.ordinal == ordinal {
                 dates.insert(clock.day(day))
             }
-            day = try clock.adding(.day, 1, to: day)
+            day = clock.calendar.startOfDay(for: try clock.adding(.day, 1, to: day))
         }
         for (i, exception) in (rule.except ?? []).enumerated() {
             guard dates.remove(exception) != nil else {
                 throw Problem(field + ".except[\(i)]", "expected a matching occurrence date")
             }
         }
+        let exclusions = Set(rule.except ?? [])
         for (i, addition) in (rule.include ?? []).enumerated() {
             let path = field + ".include[\(i)]"
             let date = try clock.parse(addition, field: path, dateOnly: true)
-            guard first...last ~= date, dates.insert(addition).inserted else {
+            guard first...last ~= date, !exclusions.contains(addition), dates.insert(addition).inserted else {
                 throw Problem(path, "expected a new date in the recurrence range")
             }
         }

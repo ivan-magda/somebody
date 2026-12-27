@@ -13,7 +13,7 @@ Use the installed `somebody` CLI from the current project. Leave the project unt
 - **Persona** — give the owner plausible routines and a few specific episodes spanning the period. Default to one year and all four stores. Use related names, places, receipts and tasks that reveal what the person does. Every record counts toward explicit totals. Restrictions such as “only photos” override all defaults.
 - **Action** — “show the plan” or “just the profile” ends after validation. “Prepare the simulator”, “add”, “populate” and short requests like “create 20 contacts” include installation. For “install this file”, use the very same file. To install the unmodified built-in Vanya, run `somebody install vanya --json` directly.
 
-Reconcile counts, dates, absences and exceptions before writing. If conditions conflict, ask one concrete question and wait. If a particular existing device is requested, explain that Somebody uses its own simulator and wait for agreement before creating one. If a required format, material or store is unavailable, explain the limitation and get agreement before substituting or dropping anything. V1 covers Photos, Contacts, Calendar and Reminders. It cannot populate Messages, app-private data or physical devices, import arbitrary files, or produce Live Photos, 4K clips or real footage on demand.
+Extract the requested counts, dates, absences and exceptions before writing. If conditions conflict, ask one concrete question and wait. If a particular existing device is requested, explain that Somebody uses its own simulator and wait for agreement before creating one. If a required format, material or store is unavailable, explain the limitation and get agreement before substituting or dropping anything. V1 covers Photos, Contacts, Calendar and Reminders. It cannot populate Messages, app-private data or physical devices, import arbitrary files, or produce Live Photos, 4K clips or real footage on demand.
 
 ## Prepare the file
 
@@ -30,7 +30,7 @@ report="$(mktemp)"
 somebody validate "$profile" --json > "$report"
 ```
 
-Require a successful exit and `status` of `valid`. Compare `summary` and the expanded `plan` with every explicit condition. Check `summary.counts`, `summary.mediaByMonth`, requested subgroups, links, exceptions and missing fields. Verify zero records in excluded stores. Convert UTC instants to `plan.timeZone` before grouping by local day. Use local JSON tools for large results. Fix your own draft and revalidate if it differs. Preserve files supplied by the user.
+Require a successful exit and `status` of `valid`. Compare `summary` and the expanded `plan` with every explicit condition. Check `summary.counts`, `summary.mediaByMonth`, requested subgroups, links, exceptions and missing fields. Verify zero records in excluded stores. Convert UTC instants to `plan.timeZone` before grouping by local day. Check exact local date sets for repeats. For free time, merge the occupied intervals clipped to the requested window and compare every gap. Use local JSON tools for large results. Fix your own draft and revalidate if it differs. Preserve files supplied by the user.
 
 For a file-only request, give the validated path and expected results, then stop. Otherwise run and wait for the final report. Relay any permission request on stderr with the device name while it is pending.
 
