@@ -1,0 +1,205 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Somebody profile v1",
+  "description": "The CLI also checks time zones, dates, links, the media catalog and limits after expansion.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "generator", "kind", "id", "locale", "timeZone", "anchor", "seed"],
+  "properties": {
+    "version": {"const": 1},
+    "generator": {"const": 1},
+    "kind": {"enum": ["dataset", "persona"]},
+    "id": {"$ref": "#/$defs/id"},
+    "name": {"$ref": "#/$defs/text", "maxLength": 48},
+    "locale": {"type": "string", "pattern": "^[a-z]{2}([_-][A-Z]{2})?$"},
+    "timeZone": {"$ref": "#/$defs/text", "description": "IANA time zone or UTC"},
+    "anchor": {"$ref": "#/$defs/day"},
+    "seed": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+    "owner": {"$ref": "#/$defs/text"},
+    "historyMonths": {"type": "integer", "minimum": 1, "maximum": 36, "default": 12},
+    "contacts": {"type": "array", "items": {"$ref": "#/$defs/person"}, "maxItems": 500},
+    "contactGroups": {"type": "array", "items": {"$ref": "#/$defs/contactGroup"}, "maxItems": 500},
+    "events": {"type": "array", "items": {"$ref": "#/$defs/event"}, "maxItems": 1500},
+    "reminders": {"type": "array", "items": {"$ref": "#/$defs/reminder"}, "maxItems": 500},
+    "media": {"type": "array", "items": {"$ref": "#/$defs/media"}, "maxItems": 648},
+    "monthly": {"type": "array", "items": {"$ref": "#/$defs/series"}, "maxItems": 648}
+  },
+  "if": {"properties": {"kind": {"const": "persona"}}},
+  "then": {"required": ["owner"]},
+  "else": {"properties": {"owner": false, "historyMonths": false}},
+  "anyOf": [
+    {"required": ["contacts"], "properties": {"contacts": {"minItems": 1}}},
+    {"required": ["contactGroups"], "properties": {"contactGroups": {"minItems": 1}}},
+    {"required": ["events"], "properties": {"events": {"minItems": 1}}},
+    {"required": ["reminders"], "properties": {"reminders": {"minItems": 1}}},
+    {"required": ["media"], "properties": {"media": {"minItems": 1}}},
+    {"required": ["monthly"], "properties": {"monthly": {"minItems": 1}}}
+  ],
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,47}$"},
+    "printable": {"type": "string", "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]+$"},
+    "text": {"$ref": "#/$defs/printable", "maxLength": 200},
+    "notes": {"$ref": "#/$defs/printable", "maxLength": 1000},
+    "month": {"type": "string", "pattern": "^(19|20)[0-9]{2}-(0[1-9]|1[0-2])$"},
+    "day": {"type": "string", "format": "date", "pattern": "^(19|20)[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"},
+    "local": {
+      "type": "string",
+      "pattern": "^(19|20)[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$"
+    },
+    "place": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": {"$ref": "#/$defs/text"},
+        "latitude": {"type": "number", "minimum": -90, "maximum": 90},
+        "longitude": {"type": "number", "minimum": -180, "maximum": 180}
+      },
+      "dependentRequired": {"latitude": ["longitude"], "longitude": ["latitude"]}
+    },
+    "person": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "givenName": {"$ref": "#/$defs/text"},
+        "familyName": {"$ref": "#/$defs/text"},
+        "nickname": {"$ref": "#/$defs/text"},
+        "organization": {"$ref": "#/$defs/text"},
+        "phones": {"type": "array", "items": {"$ref": "#/$defs/text"}, "maxItems": 5},
+        "emails": {"type": "array", "items": {"$ref": "#/$defs/text"}, "maxItems": 5},
+        "avatar": {"type": "boolean"}
+      },
+      "anyOf": [
+        {"required": ["givenName"]}, {"required": ["familyName"]},
+        {"required": ["nickname"]}, {"required": ["organization"]},
+        {"required": ["phones"], "properties": {"phones": {"minItems": 1}}},
+        {"required": ["emails"], "properties": {"emails": {"minItems": 1}}}
+      ]
+    },
+    "contactGroup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "count"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "count": {"type": "integer", "minimum": 1, "maximum": 500},
+        "phonesPerContact": {"type": "integer", "minimum": 0, "maximum": 3, "default": 1},
+        "email": {"type": "boolean"},
+        "avatar": {"type": "boolean"},
+        "organization": {"$ref": "#/$defs/text"}
+      }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "start", "minutes"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "title": {"$ref": "#/$defs/text"},
+        "start": {"$ref": "#/$defs/local"},
+        "minutes": {"type": "integer", "minimum": 1, "maximum": 10080},
+        "place": {"$ref": "#/$defs/place"},
+        "notes": {"$ref": "#/$defs/notes"},
+        "contactIDs": {"type": "array", "items": {"$ref": "#/$defs/text"}},
+        "recurrence": {"$ref": "#/$defs/recurrence"}
+      }
+    },
+    "recurrence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["through", "weekdays"],
+      "properties": {
+        "through": {"$ref": "#/$defs/day"},
+        "weekdays": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": {"type": "integer", "minimum": 1, "maximum": 7}
+        },
+        "ordinal": {"type": "integer", "minimum": 1, "maximum": 5},
+        "except": {"type": "array", "items": {"$ref": "#/$defs/day"}, "uniqueItems": true},
+        "include": {"type": "array", "items": {"$ref": "#/$defs/day"}, "uniqueItems": true}
+      }
+    },
+    "reminder": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "title": {"$ref": "#/$defs/text"},
+        "due": {"oneOf": [{"$ref": "#/$defs/day"}, {"$ref": "#/$defs/local"}]},
+        "completedAt": {"$ref": "#/$defs/local"},
+        "notes": {"$ref": "#/$defs/notes"},
+        "contactID": {"$ref": "#/$defs/text"},
+        "eventID": {"$ref": "#/$defs/text"},
+        "mediaID": {"$ref": "#/$defs/text"}
+      }
+    },
+    "media": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "template"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "template": {"enum": ["date", "poster", "receipt", "timetable", "clip", "bundled"]},
+        "capturedAt": {"$ref": "#/$defs/local"},
+        "offsetMinutes": {"type": "integer", "minimum": -10080, "maximum": 10080},
+        "favorite": {"type": "boolean", "default": false},
+        "place": {"$ref": "#/$defs/place"},
+        "title": {"$ref": "#/$defs/text", "maxLength": 48},
+        "detail": {"$ref": "#/$defs/text", "maxLength": 72},
+        "value": {"$ref": "#/$defs/text", "maxLength": 32},
+        "displayDate": {"$ref": "#/$defs/day"},
+        "asset": {"type": "string", "pattern": "^[a-z][a-z0-9-]*[.](jpg|mov)$"},
+        "eventID": {"$ref": "#/$defs/text"},
+        "contactID": {"$ref": "#/$defs/text"}
+      },
+      "oneOf": [{"required": ["capturedAt"]}, {"required": ["offsetMinutes"]}],
+      "dependentRequired": {"offsetMinutes": ["eventID"]},
+      "allOf": [
+        {
+          "if": {"properties": {"template": {"const": "bundled"}}},
+          "then": {"required": ["asset"], "properties": {"title": false}},
+          "else": {"properties": {"asset": false}}
+        },
+        {
+          "if": {"properties": {"template": {"enum": ["date", "clip", "bundled"]}}},
+          "then": {"properties": {"detail": false, "value": false}}
+        },
+        {
+          "if": {"properties": {"template": {"const": "timetable"}}},
+          "then": {"properties": {"value": {"pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"}}}
+        },
+        {
+          "if": {"properties": {"template": {"enum": ["poster", "timetable"]}}},
+          "else": {"properties": {"displayDate": false}}
+        },
+        {
+          "if": {"properties": {"template": {"enum": ["receipt", "timetable"]}}},
+          "then": {"required": ["title", "value"]}
+        },
+        {
+          "if": {"properties": {"template": {"const": "poster"}}},
+          "then": {"required": ["title"]}
+        }
+      ]
+    },
+    "series": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "from", "months", "perMonth"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "from": {"$ref": "#/$defs/month"},
+        "months": {"type": "integer", "minimum": 1, "maximum": 36},
+        "perMonth": {"type": "integer", "minimum": 1, "maximum": 100},
+        "skipMonths": {"type": "array", "items": {"$ref": "#/$defs/month"}, "uniqueItems": true},
+        "template": {"enum": ["date", "clip"], "default": "date"},
+        "place": {"$ref": "#/$defs/place"},
+        "favorite": {"type": "boolean", "default": false},
+        "title": {"$ref": "#/$defs/text", "maxLength": 48}
+      }
+    }
+  }
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Somebody"
+  short_description: "Fill an iPhone Simulator with a story or exact test data"
+  default_prompt: "Use $somebody to prepare an iPhone Simulator with dated test media for my app."

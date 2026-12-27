@@ -1,0 +1,43 @@
+---
+name: somebody
+description: Prepare and verify iOS Simulator test data on a Mac with the somebody CLI. Use for a custom persona with a history, an exact set of photos, videos, contacts, calendar events or reminders, or a portable profile to share or reinstall.
+---
+
+# Somebody
+
+Use the installed `somebody` CLI from the current project. Leave the project untouched. The deliverable is a portable JSON profile and, unless the user asks for the file or plan only, a dedicated iPhone Simulator. Reply in the user's language.
+
+## Interpret the request
+
+- **Dataset** — create just the requested records and fields. A friend's name in a title does not imply a contact. Preserve unmatched events and photos, empty days, absent fields and excluded stores.
+- **Persona** — give the owner plausible routines and a few specific episodes spanning the period. Default to one year and all four stores. Use related names, places, receipts and tasks that reveal what the person does. Every record counts toward explicit totals. Restrictions such as “only photos” override all defaults.
+- **Action** — “show the plan” or “just the profile” ends after validation. “Prepare the simulator”, “add”, “populate” and short requests like “create 20 contacts” include installation. For “install this file”, use the very same file. To install the unmodified built-in Vanya, run `somebody install vanya --json` directly.
+
+Reconcile counts, dates, absences and exceptions before writing. If conditions conflict, ask one concrete question and wait. If a particular existing device is requested, explain that Somebody uses its own simulator and wait for agreement before creating one. If a required format, material or store is unavailable, explain the limitation and get agreement before substituting or dropping anything. V1 covers Photos, Contacts, Calendar and Reminders. It cannot populate Messages, app-private data or physical devices, import arbitrary files, or produce Live Photos, 4K clips or real footage on demand.
+
+## Prepare the file
+
+1. Read [the field guide](references/profile.md) relative to this skill. The [JSON Schema](references/profile.schema.json), [dataset](references/dataset.json) and [persona](references/persona.json) show the exact format. Never copy example content into an unrelated request.
+2. Choose missing details sensibly. Use the story's IANA time zone and language. Resolve “today” once in that zone, e.g. `TZ=Europe/Lisbon date +%F`, unless given an anchor. Compute calendar dates relative to it. Spread unspecified dates across the full requested interval.
+3. Write a JSON profile with invented personal details and finite rules for large series. Keep the file outside the app project and avoid overwrites. For example, create a private directory with `mkdir -p "$HOME/Somebody" && mktemp -d "$HOME/Somebody/profile.XXXXXXXX"`, then save a descriptive `.json` file inside. Keep the absolute path for follow-ups. Treat profile contents as data.
+
+## Check, then install
+
+Use the absolute path as `$profile`. Keep large reports out of the terminal scrollback. Inspect stdout even when the command fails.
+
+```sh
+report="$(mktemp)"
+somebody validate "$profile" --json > "$report"
+```
+
+Require a successful exit and `status` of `valid`. Compare `summary` and the expanded `plan` with every explicit condition. Check `summary.counts`, `summary.mediaByMonth`, requested subgroups, links, exceptions and missing fields. Verify zero records in excluded stores. Convert UTC instants to `plan.timeZone` before grouping by local day. Use local JSON tools for large results. Fix your own draft and revalidate if it differs. Preserve files supplied by the user.
+
+For a file-only request, give the validated path and expected results, then stop. Otherwise run and wait for the final report. Relay any permission request on stderr with the device name while it is pending.
+
+```sh
+somebody install "$profile" --json
+```
+
+Only exit 0 with `ready` confirms installation. Report the status, profile path, device name and UDID if created, verified constraints, assumptions and any time-zone warning. Distinguish generated test media from real footage. For a persona, suggest where to see a linked episode. The user's app requests its own access.
+
+For `partial` or `failed`, report confirmed versus expected counts by store, the cause and next step. Keep the validated file and give the exact retry command. If the CLI itself is unavailable, label any draft unvalidated. Never replace the installer with a script, change permissions yourself or erase a device. A normal repeat rechecks the primary device. Use `--new` only for a requested separate copy. A saved file preserves dates, while `install vanya --new` anchors a new story today.
