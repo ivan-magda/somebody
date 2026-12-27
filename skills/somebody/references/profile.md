@@ -24,7 +24,7 @@ Use any combination of the following top-level arrays.
 
 **contactGroups** — Generate bulk contacts with `count`, optional `phonesPerContact` (0–3, default 1), `email` and `avatar` booleans, and optional `organization`. Generated names are Russian for `ru`, Japanese for `ja`, otherwise English. Subtract explicit cards from the total before splitting the remainder into groups. Check the expanded names and phone counts.
 
-**events** — Give `title`, local `start` and duration `minutes` (1–10080). Optional `place`, `notes`, `contactIDs` array and `recurrence`. The recurrence object needs an inclusive end date `through` within 36 months and a `weekdays` array (Monday 1 through Sunday 7). Optional `ordinal` 1–5 selects that occurrence of the weekday per month. To move an occurrence, remove the original with `except` and add the replacement with `include`. Both take distinct dates within the interval. A date cannot be both removed and added. The date in `start` sets the inclusive lower bound and its time applies to every occurrence.
+**events** — Give `title`, local `start` and duration `minutes` (1–10080). Optional `place`, `notes`, `contactIDs` array of distinct IDs and `recurrence`. The recurrence object needs an inclusive end date `through` within 36 months and a `weekdays` array (Monday 1 through Sunday 7). Optional `ordinal` 1–5 selects that occurrence of the weekday per month. To move an occurrence, remove the original with `except` and add the replacement with `include`. Both take distinct dates within the interval. A date cannot be both removed and added. The date in `start` sets the inclusive lower bound and its time applies to every occurrence.
 
 **reminders** — Give `title`. Omit `due` for an undated task or supply a date or local date-time. Omit `completedAt` for an open task or supply a local date-time to mark when finished. Optional `notes`, `contactID`, `eventID`, `mediaID` link to individual records.
 
@@ -57,4 +57,4 @@ These are specific scenes in and around Vladivostok. Use filenames alone. Do not
 
 ## Limits
 
-After expansion, at most 500 contacts, 1500 events, 500 reminders, 600 stills and 48 videos. Maximum input 2 MiB, media 512 MiB. Text fields allow up to 200 characters unless otherwise specified, notes up to 1000.
+After expansion, at most 500 contacts, 1500 events, 500 reminders, 600 stills and 48 videos. Maximum input 2 MiB, media 512 MiB. Text fields allow up to 200 Unicode code points unless otherwise specified, notes up to 1000.

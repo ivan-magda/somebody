@@ -102,7 +102,7 @@
         "minutes": {"type": "integer", "minimum": 1, "maximum": 10080},
         "place": {"$ref": "#/$defs/place"},
         "notes": {"$ref": "#/$defs/notes"},
-        "contactIDs": {"type": "array", "items": {"$ref": "#/$defs/text"}},
+        "contactIDs": {"type": "array", "maxItems": 500, "uniqueItems": true, "items": {"$ref": "#/$defs/text"}},
         "recurrence": {"$ref": "#/$defs/recurrence"}
       }
     },

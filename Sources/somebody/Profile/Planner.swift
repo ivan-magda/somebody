@@ -61,7 +61,8 @@ struct Planner {
     func text(_ value: String?, _ field: String, limit: Int = 200) throws {
         guard let value else { return }
         guard !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              value.count <= limit, !value.unicodeScalars.contains(where: { $0.properties.generalCategory == .control }) else {
+              value.unicodeScalars.count <= limit,
+              !value.unicodeScalars.contains(where: { $0.properties.generalCategory == .control }) else {
             throw Problem(field, "expected 1–\(limit) printable characters")
         }
     }

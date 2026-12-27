@@ -168,3 +168,22 @@ extension PlannerTests {
         #expect(throws: Problem.self) { try Profile.decode(duplicate) }
     }
 }
+
+extension PlannerTests {
+    @Test func repeatedReferencesCannotMultiplyWithoutBound() {
+        var input = profile
+        input.contacts = [Person(id: "a", givenName: "A")]
+        input.events = [EventSpec(
+            id: "meet", title: "Meet", start: "2026-09-01T10:00", minutes: 10,
+            contactIDs: ["a", "a"], recurrence: Recurrence(through: "2026-12-01", weekdays: [1])
+        )]
+        #expect(throws: Problem.self) { try Planner.expand(input) }
+    }
+
+    @Test func sizeLimitsCountUnicodeScalarsAsInTheSchema() {
+        var input = profile
+        // A single grapheme cluster can contain arbitrarily many combining marks.
+        input.contacts = [Person(id: "a", givenName: "e" + String(repeating: "\u{0301}", count: 200))]
+        #expect(throws: Problem.self) { try Planner.expand(input) }
+    }
+}

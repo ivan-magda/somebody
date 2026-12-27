@@ -10,7 +10,12 @@ extension Planner {
             try text(spec.notes, field + ".notes", limit: 1000)
             try checkPlace(spec.place, field + ".place")
             try within(spec.minutes, 1...10080, field + ".minutes")
-            for (j, contact) in (spec.contactIDs ?? []).enumerated() {
+            let contacts = spec.contactIDs ?? []
+            try within(contacts.count, 0...500, field + ".contactIDs")
+            guard Set(contacts).count == contacts.count else {
+                throw Problem(field + ".contactIDs", "a contact can be linked only once per event")
+            }
+            for (j, contact) in contacts.enumerated() {
                 try reference(contact, in: people, field + ".contactIDs[\(j)]")
             }
             let start = try clock.parse(spec.start, field: field + ".start")
