@@ -2,16 +2,28 @@ import CryptoKit
 import Foundation
 
 enum Resources {
-    static let root: URL = {
-        let folder = Bundle.main.bundleURL.resolvingSymlinksInPath()
-        #if DEBUG
-        if !FileManager.default.fileExists(atPath: folder.appendingPathComponent("Assets").path) {
-            return URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-                .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    // Resolve the executable itself before taking its parent. A link from
+    // ~/.local/bin should not redirect resource lookups to that directory.
+    static let root = (Bundle.main.executableURL ?? URL(filePath: CommandLine.arguments[0]))
+        .resolvingSymlinksInPath().deletingLastPathComponent()
+
+    private static var assets: URL {
+        let sibling = root.appendingPathComponent("Assets")
+        if FileManager.default.fileExists(atPath: sibling.path) { return sibling }
+        #if SWIFT_PACKAGE
+        // A standalone installation ships Assets directly. A SwiftPM product
+        // carries the catalog in its generated resources bundle instead.
+        if let bundle = Bundle(url: root.appendingPathComponent("Somebody_somebody.bundle")),
+           let resources = bundle.resourceURL {
+            return resources.appendingPathComponent("Assets")
+        }
+        if Bundle.main.executableURL?.lastPathComponent != "somebody",
+           let resources = Bundle.module.resourceURL {
+            return resources.appendingPathComponent("Assets")
         }
         #endif
-        return folder
-    }()
+        return sibling
+    }
 
     static func digest(_ data: Data) -> String {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
@@ -22,7 +34,6 @@ enum Resources {
         guard name.wholeMatch(of: /[a-z][a-z0-9-]*\.(?:jpg|mov)/) != nil else {
             throw Problem(field, "expected a built-in media name, not a path or URL")
         }
-        let assets = root.appendingPathComponent("Assets")
         let catalog = try JSON.read([String: String].self, at: assets.appendingPathComponent("Manifest.json"))
         guard let expected = catalog[name] else { throw Problem(field, "unknown built-in media '\(name)'") }
         let file = assets.appendingPathComponent("Media").appendingPathComponent(name)
