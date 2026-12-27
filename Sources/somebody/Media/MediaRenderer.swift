@@ -20,7 +20,7 @@ enum MediaRenderer {
         case .receipt:
             try artwork.writeJPEG(to: url, width: 960, height: 1200, draw: artwork.receipt)
         case .timetable:
-            try artwork.writeJPEG(to: url, width: 1440, height: 900, draw: artwork.timetable)
+            try artwork.writeJPEG(to: url, width: 1200, height: 1200, draw: artwork.timetable)
         }
     }
 }

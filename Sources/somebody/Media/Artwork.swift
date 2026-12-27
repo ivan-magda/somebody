@@ -100,32 +100,36 @@ extension Artwork {
         c.label(media.title, x: edge, y: h * 0.085, width: w - edge * 2, size: h * 0.063, ink: light)
     }
 
-    func timetable(_ c: CGContext) {
+    /// A square ticket keeps both the route and the complete departure time
+    /// visible in the three-column Photos grid.
+    func timetable(_ canvas: CGContext) {
         let paper = 0xFCF9EE
         let navy = 0x102F53
         let blue = 0x1262D0
-        c.box(0, 0, 1440, 900, navy)
-        c.box(48, 48, 1344, 804, paper)
-        c.box(48, 680, 1344, 172, blue)
-        c.circle(144, 765, 39, paper)
-        c.circle(144, 765, 30, blue)
-        c.box(140, 762, 8, 25, paper)
-        c.box(140, 762, 24, 8, paper)
-        c.label(russian ? "Расписание" : "Timetable", x: 220, y: 745, width: 590, size: 62, ink: paper)
-        c.label(media.displayDate ?? date, x: 830, y: 744, width: 490, size: 62, ink: paper, font: "Menlo", right: true)
-        c.label(media.title, x: 114, y: 507, width: 1210, size: 90, ink: navy)
-        c.box(132, 421, 1168, 8, blue)
-        c.circle(136, 425, 20, blue)
-        c.circle(1300, 425, 20, blue)
-        c.label(media.value, x: 102, y: 204, width: 600, size: 179, ink: blue)
-        c.label(media.detail, x: 740, y: 264, width: 583, size: 54, ink: navy, right: true)
-        c.label(media.place?.name, x: 740, y: 206, width: 583, size: 36, ink: navy, font: "HelveticaNeue", right: true)
-        for x in stride(from: 68, to: 1372, by: 34) { c.box(CGFloat(x), 147, 19, 3, navy) }
-        c.circle(48, 148, 28, navy)
-        c.circle(1392, 148, 28, navy)
-        c.label(
+        canvas.box(0, 0, 1200, 1200, navy)
+        canvas.box(48, 48, 1104, 1104, paper)
+        canvas.box(48, 958, 1104, 194, blue)
+        canvas.circle(150, 1056, 42, paper)
+        canvas.circle(150, 1056, 33, blue)
+        canvas.box(146, 1052, 8, 30, paper)
+        canvas.box(146, 1052, 26, 8, paper)
+        canvas.label(russian ? "Расписание" : "Timetable", x: 218, y: 1036, width: 440, size: 61, ink: paper)
+        canvas.label(media.displayDate ?? date, x: 696, y: 1036, width: 396, size: 59,
+                     ink: paper, font: "Menlo", right: true)
+        canvas.label(media.title, x: 108, y: 772, width: 984, size: 90, ink: navy)
+        canvas.box(130, 676, 940, 8, blue)
+        canvas.circle(132, 680, 20, blue)
+        canvas.circle(1068, 680, 20, blue)
+        canvas.label(media.value, x: 94, y: 358, width: 1012, size: 326, ink: blue)
+        canvas.label(media.detail, x: 108, y: 242, width: 411, size: 52, ink: navy)
+        canvas.label(media.place?.name, x: 540, y: 242, width: 552, size: 39,
+                     ink: navy, font: "HelveticaNeue", right: true)
+        for point in stride(from: 68, to: 1132, by: 34) { canvas.box(CGFloat(point), 168, 19, 3, navy) }
+        canvas.circle(48, 169, 28, navy)
+        canvas.circle(1152, 169, 28, navy)
+        canvas.label(
             russian ? "Справочная информация  •  Не является билетом" : "For information only  •  Not a ticket",
-            x: 118, y: 82, width: 1180, size: 32, ink: navy, font: "HelveticaNeue"
+            x: 108, y: 95, width: 984, size: 34, ink: navy, font: "HelveticaNeue"
         )
     }
 

@@ -10,4 +10,10 @@ xcrun --sdk iphonesimulator swiftc -swift-version 6 -O -whole-module-optimizatio
     -target arm64-apple-ios26.0-simulator -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" \
     -module-name SomebodyHelper -parse-as-library \
     Sources/somebody/Shared/*.swift Helper/*.swift -o "$app/SomebodyHelper"
+metadata=$(mktemp)
+trap 'rm -f "$metadata"' EXIT
+xcrun actool --output-format human-readable-text --platform iphonesimulator --minimum-deployment-target 26.0 \
+    --target-device iphone --app-icon AppIcon --output-partial-info-plist "$metadata" \
+    --compile "$app" Helper/Assets.xcassets
+/usr/libexec/PlistBuddy -c "Merge '$metadata'" "$app/Info.plist"
 codesign --force --sign - "$app"

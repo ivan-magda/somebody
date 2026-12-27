@@ -38,6 +38,10 @@ struct MediaTests {
 
         let source = try #require(CGImageSourceCreateWithURL(url as CFURL, nil))
         let properties = try #require(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
+        if template == .timetable {
+            // Keep every departure digit in the Photos grid's square crop.
+            #expect(properties[kCGImagePropertyPixelWidth] as? Int == properties[kCGImagePropertyPixelHeight] as? Int)
+        }
         let exif = try #require(properties[kCGImagePropertyExifDictionary] as? [CFString: Any])
         #expect(exif[kCGImagePropertyExifDateTimeOriginal] as? String == "2026:09:19 00:15:00")
         #expect(exif[kCGImagePropertyExifOffsetTimeOriginal] as? String == "+05:45")
