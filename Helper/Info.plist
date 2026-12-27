@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key><string>com.ivanmagda.Somebody.Helper</string>
+    <key>CFBundleExecutable</key><string>SomebodyHelper</string>
+    <key>CFBundleName</key><string>Somebody</string>
+    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleShortVersionString</key><string>1.0.0</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleSupportedPlatforms</key><array><string>iPhoneSimulator</string></array>
+    <key>MinimumOSVersion</key><string>26.0</string>
+    <key>UIDeviceFamily</key><array><integer>1</integer></array>
+    <key>UILaunchScreen</key><dict/>
+    <key>NSContactsUsageDescription</key><string>Create and check the fictional contacts in your profile on this Simulator.</string>
+    <key>NSCalendarsFullAccessUsageDescription</key><string>Create a separate calendar and check the events in your profile.</string>
+    <key>NSRemindersFullAccessUsageDescription</key><string>Create a separate list and check the reminders in your profile.</string>
+    <key>NSPhotoLibraryUsageDescription</key><string>Add and check the photos and videos in your profile on this Simulator.</string>
+    <key>NSPhotoLibraryAddUsageDescription</key><string>Save your profile’s images and videos in Photos.</string>
+    <key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key><true/>
+</dict>
+</plist>
