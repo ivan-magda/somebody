@@ -39,6 +39,6 @@ For a file-only request, give the validated path and expected results, then stop
 somebody install "$profile" --json
 ```
 
-Only exit 0 with `ready` confirms installation. Report the status, profile path, device name and UDID if created, verified constraints, assumptions and any time-zone warning. Distinguish generated test media from real footage. For a persona, suggest where to see a linked episode. The user's app requests its own access.
+Only exit 0 with `ready` confirms installation. Report the status, profile path, device name and UDID if created, verified constraints, assumptions and any time-zone warning. Distinguish generated test media from real footage. For a persona, suggest where to see a linked episode. The user's app requests its own access. Finish with the profile and the result. Only add a separate preview or other deliverables when requested.
 
 For `partial` or `failed`, report confirmed versus expected counts by store, the cause and next step. Keep the validated file and give the exact retry command. If the CLI itself is unavailable, label any draft unvalidated. Never replace the installer with a script, change permissions yourself or erase a device. A normal repeat rechecks the primary device. If the CLI confirms the primary is missing, offer `--recreate` and wait for agreement. A failed copy cannot be rechecked by a plain repeat. Use `--new` only for a requested separate copy. A saved file preserves dates, while `install vanya --new` anchors a new story today.
