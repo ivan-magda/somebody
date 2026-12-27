@@ -31,6 +31,9 @@ enum CLI {
         --new      Create a separate copy, keeping the primary iPhone intact.
         --recreate Replace a missing primary only after verifying its absence.
         --json     Write one JSON result to stdout and progress to stderr.
+
+        Install exit codes: 0 ready, 1 failed, 2 partial.
+        Use Settings → Apps → Somebody on that iPhone to review permissions.
         """
 
     static func main() async {
@@ -39,7 +42,11 @@ enum CLI {
         var path: String?
         do {
             if args == ["--version"] { print(version); return }
-            if args == ["--help"] || args == ["-h"] { print(help); return }
+            let helpArgs = args.drop { $0 == "install" || $0 == "validate" }
+            if helpArgs.count == 1, args.count <= 2, let flag = helpArgs.first, ["--help", "-h"].contains(flag) {
+                print(help)
+                return
+            }
             let options = ["--json", "--new", "--recreate"]
             let positional = args.filter { !options.contains($0) }
             let modes = args.filter { $0 == "--new" || $0 == "--recreate" }

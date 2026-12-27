@@ -14,9 +14,9 @@ build:
 	cp -R Assets skills "$(STAGE)/"
 	cp Scripts/install.sh README.md "$(STAGE)/"
 
-test:
+test: build
 	swift test
-	./Scripts/build-helper.sh
+	./Scripts/check-cli.sh
 
 install: build
 	PREFIX="$(PREFIX)" "$(STAGE)/install.sh"
