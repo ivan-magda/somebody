@@ -30,7 +30,17 @@ struct Import {
         // Inspect previously attempted stores first, including interrupted writes.
         let previous = plan.stores.filter { receipt.saved[$0.rawValue] != nil }
         let unstarted = plan.stores.filter { receipt.saved[$0.rawValue] == nil }
-        for store in previous + unstarted {
+        for store in previous {
+            try await process(store)
+        }
+        for store in unstarted {
+            // A denied request never reached a commit. Only an unresolved
+            // transaction can prevent starting another requested store.
+            if let pending = receipt.pending.sorted().first {
+                snapshot.stores[store.rawValue]?.status = .blocked
+                snapshot.stores[store.rawValue]?.errors = ["Not started because the previous \(pending) write is unconfirmed."]
+                continue
+            }
             try await process(store)
         }
         snapshot.done = true
@@ -121,8 +131,11 @@ struct Import {
             }
             result.check(expectedIDs: plan.ids(for: store), saved: saved,
                          differences: differences, pending: receipt.pending.contains(key))
-            if result.status == .verified, receipt.pending.remove(key) != nil {
-                try JSON.write(receipt, to: handoff.receipt)
+            if result.status == .verified, receipt.pending.contains(key) {
+                var confirmed = receipt
+                confirmed.pending.remove(key)
+                try JSON.write(confirmed, to: handoff.receipt)
+                receipt = confirmed
             }
         } catch {
             result.status = .uncertain

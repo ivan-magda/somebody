@@ -33,7 +33,7 @@ struct Receipt: Codable, Sendable {
 }
 
 enum Phase: String, Codable, Sendable {
-    case skipped, queued, checking, permission, writing, verifying, verified, denied, changed, uncertain, failed
+    case skipped, queued, checking, permission, writing, verifying, verified, denied, changed, uncertain, blocked, failed
 }
 
 struct StoreReport: Codable, Sendable {
