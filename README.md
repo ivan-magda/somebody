@@ -23,7 +23,7 @@ somebody --version
 somebody install vanya
 ```
 
-Add that `export` line to your shell startup file if needed. With a prebuilt archive, unpack it and run `./install.sh` from its `Somebody` directory instead of building from source. Both routes install the CLI, signed Simulator helper, media and skill together. No SDK goes into your app.
+Add that `export` line to your shell startup file if needed. If you built a local archive with `make package`, unpack it and run `./install.sh` from its `Somebody` directory instead of building from source. Both routes install the CLI, ad hoc signed Simulator helper, media and skill together. No SDK goes into your app.
 
 1. Watch the terminal for the new iPhone’s name and UDID. In Device Hub, select that iPhone if multiple devices are open.
 2. When asked, give **Somebody** full access to Photos on that Simulator. A fresh runtime can take several minutes to display the first prompt. The CLI prepares the other requested permissions for its helper on first launch. It never grants permissions to your app.
@@ -84,7 +84,7 @@ somebody install "$profile" --new
 | `partial` | 2 | Some records were confirmed, changed, lost or could not be verified. Review the field errors. |
 | `failed` | 1 | Installation did not start or no records were written. Check the reported step. |
 
-With `--json`, progress goes to stderr and stdout contains one result. For a denied permission, open **Settings → Apps → Somebody** on the named iPhone, grant the missing access and rerun the original command. When a write’s outcome is uncertain Somebody checks it again without duplicating it. Use a fresh copy to restore the original plan. If a copy itself fails, another `--new` creates a new copy.
+With `--json`, progress goes to stderr and stdout contains one result. For a denied permission on a primary installation, open **Settings → Apps → Somebody** on the named iPhone, grant the missing access and rerun the original command. When a write’s outcome is uncertain Somebody checks it again without duplicating it. Use a fresh copy to restore the original plan. You cannot resume a failed `--new` copy. Keep it for inspection or remove it. Use the reported file with `--new` to start a separate copy with the original dates.
 
 ## Scope and limits
 

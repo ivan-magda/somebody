@@ -14,7 +14,7 @@ struct Installer {
     func run() async -> Report {
         let start = ContinuousClock.now
         var report = Report(input)
-        var recovery = mode
+        var recovery: InstallMode = mode == .copy ? .copy : .primary
         do {
             let lock = try registry.lock(input.digest)
             defer { withExtendedLifetime(lock) {} }
@@ -24,7 +24,6 @@ struct Installer {
             if var record = previous {
                 report.device = record.device
                 if let current = try await simulator.existing(record.device) {
-                    recovery = .primary
                     guard mode != .recreate else {
                         throw Problem("Primary iPhone still exists. Omit --recreate to recheck it.")
                     }
@@ -38,7 +37,6 @@ struct Installer {
                     previous = nil
                 }
             } else if mode == .recreate {
-                recovery = .primary
                 throw Problem("No previous primary for this file. Omit --recreate.")
             }
 

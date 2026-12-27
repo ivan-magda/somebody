@@ -95,3 +95,20 @@ extension RegistryTests {
         #expect(report.nextStep.hasSuffix(" --recreate"))
     }
 }
+
+extension RegistryTests {
+    @Test func missingRuntimeDoesNotDecideWhetherAnIPhoneExists() throws {
+        let device = Device(udid: UUID(), name: "Somebody", runtime: "old", iOS: "26.5")
+        let unavailable = Data("""
+            {"devices":{"old":[{"udid":"\(device.id)","name":"Somebody","isAvailable":false}]}}
+            """.utf8)
+        let removed = Data(#"{"devices":{"new":[]}}"#.utf8)
+        #expect(throws: Problem.self) {
+            try Simulator.resolve(device, listing: unavailable, runtimes: [])
+        }
+        #expect(try Simulator.resolve(device, listing: removed, runtimes: []) == nil)
+        #expect(throws: DecodingError.self) {
+            try Simulator.resolve(device, listing: Data("{}".utf8), runtimes: [])
+        }
+    }
+}

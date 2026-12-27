@@ -79,12 +79,16 @@ struct Simulator {
 
     func existing(_ device: Device) async throws -> Device? {
         let listing = try await Tool.simctl(["list", "devices", "--json"])
-        let inventory = try JSON.decode(Inventory.self, from: Data(listing.utf8))
-        guard runtimes.contains(where: { $0.identifier == device.runtime }) else {
-            throw Problem("Restore the iOS \(device.iOS) runtime to check \(device.label).")
-        }
+        return try Self.resolve(device, listing: Data(listing.utf8), runtimes: runtimes)
+    }
+
+    static func resolve(_ device: Device, listing: Data, runtimes: [Runtime]) throws -> Device? {
+        let inventory = try JSON.decode(Inventory.self, from: listing)
         guard let current = inventory.devices.values.joined().first(where: { $0.udid == device.udid }) else {
             return nil
+        }
+        guard runtimes.contains(where: { $0.identifier == device.runtime }) else {
+            throw Problem("Restore the iOS \(device.iOS) runtime to check \(device.label).")
         }
         guard current.isAvailable, inventory.devices[device.runtime]?.contains(where: { $0.udid == device.udid }) == true else {
             throw Problem("\(device.label) is unavailable. Check iOS \(device.iOS) in Xcode.")
