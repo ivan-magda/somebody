@@ -84,7 +84,7 @@ somebody install "$profile" --new
 | `partial` | 2 | Some records were confirmed, changed, lost or could not be verified. Review the field errors. |
 | `failed` | 1 | Installation did not start or no records were written. Check the reported step. |
 
-With `--json`, progress goes to stderr and stdout contains one result. For a denied permission on a primary installation, open **Settings → Apps → Somebody** on the named iPhone, grant the missing access and rerun the original command. When a write’s outcome is uncertain Somebody checks it again without duplicating it. Use a fresh copy to restore the original plan. You cannot resume a failed `--new` copy. Keep it for inspection or remove it. Use the reported file with `--new` to start a separate copy with the original dates.
+With `--json`, progress goes to stderr and stdout contains one result. Photos can take minutes to present the initial permission sheet on a newly created Simulator. The default permission timeout is eight minutes. For a denied permission on a primary installation, open **Settings → Apps → Somebody** on the named iPhone, grant the missing access and rerun the original command. When a write’s outcome is uncertain Somebody checks it again without duplicating it. Use a fresh copy to restore the original plan. You cannot resume a failed `--new` copy. Keep it for inspection or remove it. Use the reported file with `--new` to start a separate copy with the original dates.
 
 ## Scope and limits
 
