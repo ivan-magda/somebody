@@ -20,102 +20,108 @@ struct Installer {
             defer { withExtendedLifetime(lock) {} }
             CLI.progress(input.summary.overview)
             let simulator = try await Simulator.preflight()
-            var previous = try mode == .copy ? nil : registry.primary(input.digest)
-            if var record = previous {
-                report.device = record.device
-                if let current = try await simulator.existing(record.device) {
-                    guard mode != .recreate else {
-                        throw Problem("Primary iPhone still exists. Omit --recreate to recheck it.")
-                    }
-                    record.device = current
-                    previous = record
-                } else {
-                    recovery = .recreate
-                    guard mode == .recreate else {
-                        throw Problem("\(record.device.label) is no longer in the Simulator inventory.")
-                    }
-                    previous = nil
-                }
-            } else if mode == .recreate {
-                throw Problem("No previous primary for this file. Omit --recreate.")
-            }
-
-            var installation: Installation
-            if let previous {
-                installation = previous
-                if previous.initialized { report.status = .partial }
-            } else {
-                let token = UUID()
-                let name = "Somebody · \(input.plan.name) · \(token.uuidString.prefix(6))"
-                CLI.progress("\(name) · creating dedicated iPhone")
-                let device = try await simulator.create(named: name)
-                report.device = device
-                let binding = Binding(udid: device.udid, token: token, digest: input.digest)
-                installation = Installation(binding: binding, device: device)
-                try registry.save(installation, new: mode == .copy)
-                if mode == .recreate { recovery = .primary }
-            }
-
-            let device = installation.device
-            report.device = device
-            CLI.progress("\(device.label) · waiting for iOS \(device.iOS)")
-            try await simulator.open(device)
-            let first = !installation.initialized
-            if first {
-                try await simulator.installHelper(on: device)
-            } else {
-                // If a previous CLI died, its helper may still be finishing a
-                // transaction. Never write to its receipt from this process.
-                try await checkOwnership(installation, on: simulator)
-                await simulator.stop(on: device)
-                try await simulator.installHelper(on: device)
-            }
-
-            let handoff = Handoff(documents: try await simulator.documents(on: device), run: UUID())
-            if first && !files.fileExists(atPath: handoff.receipt.path) {
-                try JSON.encode(Receipt(binding: installation.binding))
-                    .write(to: handoff.receipt, options: .withoutOverwriting)
-            }
-            let receipt = try JSON.read(Receipt.self, at: handoff.receipt).checked(installation.binding)
+            let target = try await resolve(simulator, report: &report, recovery: &recovery)
+            let (handoff, receipt) = try await prepare(target, on: simulator)
             report.observe(Snapshot(plan: input.plan, receipt: receipt))
-            if first {
-                // Mark initialized before the first launch. Losing app data from
-                // here on must never look like an empty, writable installation.
-                installation.initialized = true
-                try registry.save(installation, new: mode == .copy)
-                if environment["SOMEBODY_PERMISSIONS"] != "prompt" {
-                    await simulator.grantInitialAccess(input.plan.stores, on: device)
-                }
-            }
-
-            try handoff.prepare()
-            defer { try? files.removeItem(at: handoff.folder) }
-            if receipt.saved[Store.photos.rawValue] == nil {
-                report.stagedMediaBytes = try await stageMedia(in: handoff.folder, device: device)
-            }
-            let request = Request(binding: installation.binding, plan: input.plan)
-            try JSON.write(request, to: handoff.request)
-            CLI.progress("\(device.label) · starting verification helper")
-            do {
-                try await simulator.start(handoff.run, on: device)
-                try await wait(handoff, on: device, report: &report)
-            } catch {
-                await simulator.stop(on: device)
-                if let last = try? JSON.read(Snapshot.self, at: handoff.progress) {
-                    report.observe(last)
-                }
-                if let final = try? JSON.read(Receipt.self, at: handoff.receipt), final.saved.isEmpty {
-                    report.status = .failed
-                } else {
-                    report.status = .partial
-                }
-                throw error
-            }
+            try await launch(handoff, receipt: receipt, device: target.device, simulator: simulator, report: &report)
         } catch {
             report.errors.append(error.localizedDescription)
         }
         report.finish(since: start, recovery: recovery)
         return report
+    }
+
+    private func resolve(
+        _ simulator: Simulator, report: inout Report, recovery: inout InstallMode
+    ) async throws -> Installation {
+        if mode != .copy, var record = try registry.primary(input.digest) {
+            report.device = record.device
+            if let current = try await simulator.existing(record.device) {
+                guard mode != .recreate else {
+                    throw Problem("Primary iPhone still exists. Omit --recreate to recheck it.")
+                }
+                record.device = current
+                report.device = current
+                if record.initialized { report.status = .partial }
+                return record
+            }
+            recovery = .recreate
+            guard mode == .recreate else {
+                throw Problem("\(record.device.label) is no longer in the Simulator inventory.")
+            }
+        } else if mode == .recreate {
+            throw Problem("No previous primary for this file. Omit --recreate.")
+        }
+
+        let token = UUID()
+        let name = "Somebody · \(input.plan.name) · \(token.uuidString.prefix(6))"
+        CLI.progress("\(name) · creating dedicated iPhone")
+        let device = try await simulator.create(named: name)
+        report.device = device
+        let binding = Binding(udid: device.udid, token: token, digest: input.digest)
+        let installation = Installation(binding: binding, device: device)
+        try registry.save(installation, new: mode == .copy)
+        if mode == .recreate { recovery = .primary }
+        return installation
+    }
+
+    private func prepare(_ target: Installation, on simulator: Simulator) async throws -> (Handoff, Receipt) {
+        let device = target.device
+        CLI.progress("\(device.label) · waiting for iOS \(device.iOS)")
+        try await simulator.open(device)
+        if target.initialized {
+            // An earlier CLI may have died with its helper still writing.
+            // Verify ownership before stopping or updating the app.
+            try await checkOwnership(target, on: simulator)
+            await simulator.stop(on: device)
+        }
+        try await simulator.installHelper(on: device)
+
+        // Reinstallation can move the data container. Always resolve it again.
+        let handoff = Handoff(documents: try await simulator.documents(on: device), run: UUID())
+        if !target.initialized && !files.fileExists(atPath: handoff.receipt.path) {
+            try JSON.encode(Receipt(binding: target.binding))
+                .write(to: handoff.receipt, options: .withoutOverwriting)
+        }
+        let receipt = try JSON.read(Receipt.self, at: handoff.receipt).checked(target.binding)
+        if !target.initialized {
+            // Once launched, losing app data must never look like a blank installation.
+            var initialized = target
+            initialized.initialized = true
+            try registry.save(initialized, new: mode == .copy)
+            if environment["SOMEBODY_PERMISSIONS"] != "prompt" {
+                await simulator.grantInitialAccess(input.plan.stores, on: device)
+            }
+        }
+        return (handoff, receipt)
+    }
+
+    private func launch(
+        _ handoff: Handoff, receipt: Receipt, device: Device, simulator: Simulator, report: inout Report
+    ) async throws {
+        try handoff.prepare()
+        defer { try? files.removeItem(at: handoff.folder) }
+        if receipt.saved[Store.photos.rawValue] == nil {
+            report.stagedMediaBytes = try await stageMedia(in: handoff.folder, device: device)
+        }
+        let request = Request(binding: receipt.binding, plan: input.plan)
+        try JSON.write(request, to: handoff.request)
+        CLI.progress("\(device.label) · starting verification helper")
+        do {
+            try await simulator.start(handoff.run, on: device)
+            try await wait(handoff, on: device, report: &report)
+        } catch {
+            await simulator.stop(on: device)
+            if let last = try? JSON.read(Snapshot.self, at: handoff.progress) {
+                report.observe(last)
+            }
+            if let final = try? JSON.read(Receipt.self, at: handoff.receipt), final.saved.isEmpty {
+                report.status = .failed
+            } else {
+                report.status = .partial
+            }
+            throw error
+        }
     }
 
     private func checkOwnership(_ installation: Installation, on simulator: Simulator) async throws {

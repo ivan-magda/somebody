@@ -66,34 +66,47 @@ struct Import {
         }
 
         if receipt.saved[key] == nil {
-            receipt.saved[key] = Saved()
-            receipt.pending.insert(key)
-            // Contacts and EventKit can still fail during preparation. They
-            // persist the pending entry in a throwing hook just before commit.
-            if store == .photos { try JSON.write(receipt, to: handoff.receipt) }
-            result.status = .writing
-            result.attempted = true
-            snapshot.stores[key] = result
-            try await publish("Writing \(result.expected) \(key) records")
-            do {
-                let saved = try await write(store)
-                receipt.saved[key] = saved
-                try JSON.write(receipt, to: handoff.receipt)
-            } catch {
-                // A daemon may have committed even if the reply never arrived.
-                // Keep candidate IDs and continue checking the other stores.
-                receipt = try JSON.read(Receipt.self, at: handoff.receipt).checked(receipt.binding)
-                if receipt.saved[key] == nil {
-                    result.attempted = false
-                    result.status = .failed
-                    result.errors.append(error.localizedDescription)
-                    snapshot.stores[key] = result
-                    try await publish("\(key): \(error.localizedDescription)")
-                    return
-                }
-                result.errors.append("Write unconfirmed: \(error.localizedDescription)")
-            }
+            guard try await create(store, result: &result) else { return }
         }
+        try await verify(store, result: &result)
+    }
+
+    /// Return false only for a known preparation failure. An uncertain
+    /// commit still needs a fresh read by any IDs that were checkpointed.
+    private mutating func create(_ store: Store, result: inout StoreReport) async throws -> Bool {
+        let key = store.rawValue
+        receipt.saved[key] = Saved()
+        receipt.pending.insert(key)
+        // Contacts and EventKit can still fail during preparation. They
+        // persist the pending entry in a throwing hook just before commit.
+        if store == .photos { try JSON.write(receipt, to: handoff.receipt) }
+        result.status = .writing
+        result.attempted = true
+        snapshot.stores[key] = result
+        try await publish("Writing \(result.expected) \(key) records")
+        do {
+            let saved = try await write(store)
+            receipt.saved[key] = saved
+            try JSON.write(receipt, to: handoff.receipt)
+        } catch {
+            // A daemon may have committed even if the reply never arrived.
+            // Keep candidate IDs and continue checking the other stores.
+            receipt = try JSON.read(Receipt.self, at: handoff.receipt).checked(receipt.binding)
+            if receipt.saved[key] == nil {
+                result.attempted = false
+                result.status = .failed
+                result.errors.append(error.localizedDescription)
+                snapshot.stores[key] = result
+                try await publish("\(key): \(error.localizedDescription)")
+                return false
+            }
+            result.errors.append("Write unconfirmed: \(error.localizedDescription)")
+        }
+        return true
+    }
+
+    private mutating func verify(_ store: Store, result: inout StoreReport) async throws {
+        let key = store.rawValue
         result.status = .verifying
         snapshot.stores[key] = result
         try await publish("Reading back \(key) by saved ID")
