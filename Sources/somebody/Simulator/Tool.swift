@@ -4,7 +4,9 @@ import Foundation
 /// device inventory from blocking on the capacity of a pipe.
 enum Tool {
     @discardableResult
-    static func run(_ executable: String, _ arguments: [String], timeout: Int = 120) async throws -> String {
+    static func run(
+        _ executable: String, _ arguments: [String], timeout: Int = 120, activity: String? = nil
+    ) async throws -> String {
         let files = FileManager.default
         let folder = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try files.createDirectory(at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
@@ -25,10 +27,16 @@ enum Tool {
         process.standardInput = FileHandle.nullDevice
         let label = arguments.prefix(2).joined(separator: " ")
         try process.run()
-        let deadline = ContinuousClock.now + .seconds(timeout)
+        let start = ContinuousClock.now
+        let deadline = start + .seconds(timeout)
+        var nextUpdate = start + .seconds(60)
         do {
             while process.isRunning {
                 guard ContinuousClock.now < deadline else { throw Problem("\(label) timed out after \(timeout)s") }
+                if let activity, ContinuousClock.now >= nextUpdate {
+                    CLI.progress("\(activity) · \(Int(start.duration(to: .now).seconds))s elapsed")
+                    nextUpdate = .now + .seconds(60)
+                }
                 try await Task.sleep(for: .milliseconds(40))
             }
         } catch {
@@ -53,7 +61,9 @@ enum Tool {
     }
 
     @discardableResult
-    static func simctl(_ arguments: [String], timeout: Int = 120) async throws -> String {
-        try await run("/usr/bin/xcrun", ["simctl"] + arguments, timeout: timeout)
+    static func simctl(
+        _ arguments: [String], timeout: Int = 120, activity: String? = nil
+    ) async throws -> String {
+        try await run("/usr/bin/xcrun", ["simctl"] + arguments, timeout: timeout, activity: activity)
     }
 }

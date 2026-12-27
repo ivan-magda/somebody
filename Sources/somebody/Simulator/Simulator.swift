@@ -99,7 +99,11 @@ struct Simulator {
     }
 
     func open(_ device: Device) async throws {
-        try await Tool.simctl(["bootstatus", device.id, "-b"], timeout: 300)
+        // A fresh guest Mac can spend more than five minutes on migration.
+        try await Tool.simctl(
+            ["bootstatus", device.id, "-b"], timeout: 600,
+            activity: "\(device.name) · waiting for iOS to finish starting"
+        )
         let hub = developer.deletingLastPathComponent().appendingPathComponent("Applications/DeviceHub.app")
         if FileManager.default.fileExists(atPath: hub.path) {
             try await Tool.run("/usr/bin/open", ["-a", hub.path, "devices://device/open?id=\(device.id)"])

@@ -163,6 +163,7 @@ struct Installer {
         var last = ContinuousClock.now
         var message = ""
         var waitingForPermission = false
+        var nextUpdate = last + .seconds(60)
         defer { if waitingForPermission { report.permissionSeconds += last.duration(to: .now).seconds } }
         while true {
             let failure = handoff.folder.appendingPathComponent("error.json")
@@ -175,6 +176,7 @@ struct Installer {
                     if waitingForPermission { report.permissionSeconds += last.duration(to: .now).seconds }
                     waitingForPermission = snapshot.stores.values.contains { $0.status == .permission }
                     last = .now
+                    nextUpdate = last + .seconds(60)
                     message = snapshot.message
                     CLI.progress("\(device.name) · \(message)")
                 }
@@ -187,6 +189,10 @@ struct Installer {
             if last.duration(to: .now) >= .seconds(limit) {
                 let step = message.isEmpty ? "waiting for helper launch" : message
                 throw Problem("Timed out on \(device.label) after \(limit)s. Last step: \(step) Check permissions or restart this iPhone and retry.")
+            }
+            if waitingForPermission, ContinuousClock.now >= nextUpdate {
+                CLI.progress("\(device.name) · still waiting after \(Int(last.duration(to: .now).seconds))s. \(message)")
+                nextUpdate = .now + .seconds(60)
             }
             try await Task.sleep(for: .milliseconds(150))
         }
