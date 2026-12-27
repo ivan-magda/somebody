@@ -92,8 +92,8 @@ struct Planner {
     ) throws -> [Reminder] {
         let tasks = profile.reminders ?? []
         try within(tasks.count, 0...500, "reminders")
-        return try tasks.enumerated().map { i, task in
-            let field = "reminders[\(i)]"
+        return try tasks.enumerated().map { index, task in
+            let field = "reminders[\(index)]"
             try register(task.id, field + ".id")
             try text(task.title, field + ".title")
             try text(task.notes, field + ".notes", limit: 1000)

@@ -136,9 +136,9 @@ struct Installer {
 
     private func stageMedia(in folder: URL, device: Device) async throws -> Int {
         var bytes = 0
-        for (i, item) in input.plan.media.enumerated() {
-            if i % 25 == 0 || item.isVideo {
-                CLI.progress("\(device.name) · preparing media \(i + 1)/\(input.plan.media.count)")
+        for (index, item) in input.plan.media.enumerated() {
+            if index % 25 == 0 || item.isVideo {
+                CLI.progress("\(device.name) · preparing media \(index + 1)/\(input.plan.media.count)")
             }
             let url = folder.appendingPathComponent(item.filename)
             if let name = item.asset {

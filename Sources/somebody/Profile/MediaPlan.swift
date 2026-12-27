@@ -6,8 +6,8 @@ extension Planner {
             String(event.id.prefix { $0 != "." })
         }
         var collection = MediaCollection()
-        for (i, spec) in (profile.media ?? []).enumerated() {
-            let field = "media[\(i)]"
+        for (index, spec) in (profile.media ?? []).enumerated() {
+            let field = "media[\(index)]"
             try register(spec.id, field + ".id")
             try reference(spec.contactID, in: people, field + ".contactID")
             try checkPlace(spec.place, field + ".place")
@@ -44,8 +44,8 @@ extension Planner {
                 throw Problem(field + ".capturedAt", "specify either capturedAt or offsetMinutes with eventID")
             }
         }
-        for (i, series) in (profile.monthly ?? []).enumerated() {
-            let field = "monthly[\(i)]"
+        for (index, series) in (profile.monthly ?? []).enumerated() {
+            let field = "monthly[\(index)]"
             try register(series.id, field + ".id")
             try addSeries(series, to: &collection, field: field)
         }
@@ -110,13 +110,13 @@ extension Planner {
             }
             // Midpoints of equal bins give exact counts even in short Februarys.
             // Hours and minutes vary, but each result stays inside its own day.
-            for n in 0..<series.perMonth {
-                let day = (2 * n + 1) * days.count / (2 * series.perMonth) + 1
-                let minute = (profile.seed + month * 59 + n * 137) % 720
+            for position in 0..<series.perMonth {
+                let day = (2 * position + 1) * days.count / (2 * series.perMonth) + 1
+                let minute = (profile.seed + month * 59 + position * 137) % 720
                 let stamp = key + String(format: "-%02dT%02d:%02d", day, 8 + minute / 60, minute % 60)
                 let date = try clock.parse(stamp, field: field + ".months")
                 try collection.add(Media(
-                    id: "\(series.id).\(key).\(n + 1)", template: template, capturedAt: date,
+                    id: "\(series.id).\(key).\(position + 1)", template: template, capturedAt: date,
                     favorite: series.favorite ?? false, place: series.place, title: series.title
                 ), field: field)
             }

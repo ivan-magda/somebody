@@ -3,8 +3,8 @@ import Foundation
 extension Planner {
     mutating func appointments(_ people: Set<String>) throws -> [Appointment] {
         var events: [Appointment] = []
-        for (i, spec) in (profile.events ?? []).enumerated() {
-            let field = "events[\(i)]"
+        for (index, spec) in (profile.events ?? []).enumerated() {
+            let field = "events[\(index)]"
             try register(spec.id, field + ".id")
             try text(spec.title, field + ".title")
             try text(spec.notes, field + ".notes", limit: 1000)
@@ -15,8 +15,8 @@ extension Planner {
             guard Set(contacts).count == contacts.count else {
                 throw Problem(field + ".contactIDs", "a contact can be linked only once per event")
             }
-            for (j, contact) in contacts.enumerated() {
-                try reference(contact, in: people, field + ".contactIDs[\(j)]")
+            for (contactIndex, contact) in contacts.enumerated() {
+                try reference(contact, in: people, field + ".contactIDs[\(contactIndex)]")
             }
             let start = try clock.parse(spec.start, field: field + ".start")
             let dates = try spec.recurrence.map {
@@ -60,14 +60,14 @@ extension Planner {
             }
             day = clock.calendar.startOfDay(for: try clock.adding(.day, 1, to: day))
         }
-        for (i, exception) in (rule.except ?? []).enumerated() {
+        for (index, exception) in (rule.except ?? []).enumerated() {
             guard dates.remove(exception) != nil else {
-                throw Problem(field + ".except[\(i)]", "expected a matching occurrence date")
+                throw Problem(field + ".except[\(index)]", "expected a matching occurrence date")
             }
         }
         let exclusions = Set(rule.except ?? [])
-        for (i, addition) in (rule.include ?? []).enumerated() {
-            let path = field + ".include[\(i)]"
+        for (index, addition) in (rule.include ?? []).enumerated() {
+            let path = field + ".include[\(index)]"
             let date = try clock.parse(addition, field: path, dateOnly: true)
             guard first...last ~= date, !exclusions.contains(addition), dates.insert(addition).inserted else {
                 throw Problem(path, "expected a new date in the recurrence range")

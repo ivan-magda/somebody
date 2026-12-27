@@ -107,10 +107,10 @@ struct MediaTests {
         frames.maximumSize = CGSize(width: 128, height: 72)
         let first = try await frames.image(at: .zero).image
         let second = try await frames.image(at: CMTime(value: 1, timescale: 1)).image
-        let a = try #require(first.dataProvider?.data as Data?)
-        let b = try #require(second.dataProvider?.data as Data?)
+        let firstPixels = try #require(first.dataProvider?.data as Data?)
+        let secondPixels = try #require(second.dataProvider?.data as Data?)
         // Ignore small codec differences. A moving illustration changes a large region.
-        let changed = zip(a, b).count { abs(Int($0.0) - Int($0.1)) > 20 }
-        #expect(changed > a.count / 20)
+        let changed = zip(firstPixels, secondPixels).count { abs(Int($0.0) - Int($0.1)) > 20 }
+        #expect(changed > firstPixels.count / 20)
     }
 }

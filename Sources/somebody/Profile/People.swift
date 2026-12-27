@@ -4,8 +4,8 @@ extension Planner {
     mutating func people() throws -> [Person] {
         var people = profile.contacts ?? []
         try within(people.count, 0...500, "contacts")
-        for (i, person) in people.enumerated() {
-            let prefix = "contacts[\(i)]."
+        for (index, person) in people.enumerated() {
+            let prefix = "contacts[\(index)]."
             try register(person.id, prefix + "id")
             let fields = [
                 ("givenName", person.givenName), ("familyName", person.familyName),
@@ -14,19 +14,19 @@ extension Planner {
             let phones = person.phones ?? []
             let emails = person.emails ?? []
             guard fields.contains(where: { $0.1 != nil }) || !phones.isEmpty || !emails.isEmpty else {
-                throw Problem("contacts[\(i)]", "provide a name, organization, phone or email")
+                throw Problem("contacts[\(index)]", "provide a name, organization, phone or email")
             }
             for (field, value) in fields { try text(value, prefix + field) }
             for (field, values) in [("phones", phones), ("emails", emails)] {
                 try within(values.count, 0...5, prefix + field)
-                for (j, value) in values.enumerated() { try text(value, prefix + "\(field)[\(j)]") }
+                for (itemIndex, value) in values.enumerated() { try text(value, prefix + "\(field)[\(itemIndex)]") }
             }
         }
 
         var generator = NameGenerator(locale: profile.locale, seed: profile.seed)
         var existing = Set(people.map { ($0.givenName ?? "") + " " + ($0.familyName ?? "") })
-        for (i, group) in (profile.contactGroups ?? []).enumerated() {
-            let field = "contactGroups[\(i)]"
+        for (groupIndex, group) in (profile.contactGroups ?? []).enumerated() {
+            let field = "contactGroups[\(groupIndex)]"
             try register(group.id, field + ".id")
             try within(group.count, 1...500, field + ".count")
             try within(people.count + group.count, 1...500, field + " (total contacts)")

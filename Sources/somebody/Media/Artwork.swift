@@ -11,7 +11,7 @@ private func rgb(_ hex: Int, alpha: CGFloat = 1) -> CGColor {
 
 private extension CGContext {
     func label(
-        _ value: String?, x: CGFloat, y: CGFloat, width: CGFloat, size: CGFloat, ink: Int,
+        _ value: String?, x originX: CGFloat, y baseline: CGFloat, width: CGFloat, size: CGFloat, ink: Int,
         font: String = "HelveticaNeue-Bold", right: Bool = false
     ) {
         guard let value, !value.isEmpty else { return }
@@ -26,21 +26,21 @@ private extension CGContext {
         guard length > 0 else { return }
         let scale = min(1, width / length)
         saveGState()
-        translateBy(x: right ? x + width - length * scale : x, y: y)
+        translateBy(x: right ? originX + width - length * scale : originX, y: baseline)
         scaleBy(x: scale, y: scale)
         textPosition = .zero
         CTLineDraw(line, self)
         restoreGState()
     }
 
-    func box(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat, _ ink: Int) {
+    func box(_ left: CGFloat, _ bottom: CGFloat, _ width: CGFloat, _ height: CGFloat, _ ink: Int) {
         setFillColor(rgb(ink))
-        fill(CGRect(x: x, y: y, width: width, height: height))
+        fill(CGRect(x: left, y: bottom, width: width, height: height))
     }
 
-    func circle(_ x: CGFloat, _ y: CGFloat, _ radius: CGFloat, _ ink: Int) {
+    func circle(_ centerX: CGFloat, _ centerY: CGFloat, _ radius: CGFloat, _ ink: Int) {
         setFillColor(rgb(ink))
-        fillEllipse(in: CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2))
+        fillEllipse(in: CGRect(x: centerX - radius, y: centerY - radius, width: radius * 2, height: radius * 2))
     }
 }
 
@@ -55,49 +55,49 @@ extension Artwork {
 
     /// A date stamp above a moving sun and four bands of contour lines.
     /// The phase depends on the logical record so nearby images still differ.
-    func landscape(_ c: CGContext, progress: CGFloat) {
-        let w = CGFloat(c.width)
-        let h = CGFloat(c.height)
+    func landscape(_ canvas: CGContext, progress: CGFloat) {
+        let width = CGFloat(canvas.width)
+        let height = CGFloat(canvas.height)
         let light = 0xFFF7DF
         let night = 0x111C39
         let phase = CGFloat(variant) * 0.37
-        let t = progress * 2 * .pi
-        c.box(0, 0, w, h, sky)
-        let sunX = w * (0.74 + 0.08 * cos(phase + t))
-        let sunY = h * (0.425 + 0.07 * sin(phase + t))
-        c.circle(sunX, sunY, h * 0.16, 0xFFD471)
+        let rotation = progress * 2 * .pi
+        canvas.box(0, 0, width, height, sky)
+        let sunX = width * (0.74 + 0.08 * cos(phase + rotation))
+        let sunY = height * (0.425 + 0.07 * sin(phase + rotation))
+        canvas.circle(sunX, sunY, height * 0.16, 0xFFD471)
         for band in 0..<4 {
             let level = CGFloat(band)
-            let shift = phase + level + t * (level + 1)
+            let shift = phase + level + rotation * (level + 1)
             let ridge = CGMutablePath()
-            ridge.move(to: CGPoint(x: 0, y: -h))
-            for x in stride(from: CGFloat.zero, through: w, by: 24) {
-                let angle = x / w * .pi
-                let crest = 0.05 * sin(3 * angle + shift) + 0.024 * cos(5 * angle - t + level)
-                let y = h * (0.43 - 0.105 * level + crest)
-                ridge.addLine(to: CGPoint(x: x, y: y))
+            ridge.move(to: CGPoint(x: 0, y: -height))
+            for horizontal in stride(from: CGFloat.zero, through: width, by: 24) {
+                let angle = horizontal / width * .pi
+                let crest = 0.05 * sin(3 * angle + shift) + 0.024 * cos(5 * angle - rotation + level)
+                let vertical = height * (0.43 - 0.105 * level + crest)
+                ridge.addLine(to: CGPoint(x: horizontal, y: vertical))
             }
-            ridge.addLine(to: CGPoint(x: w, y: -h))
+            ridge.addLine(to: CGPoint(x: width, y: -height))
             ridge.closeSubpath()
-            c.addPath(ridge)
-            c.setFillColor(rgb(night, alpha: 0.28 + 0.19 * level))
-            c.fillPath()
-            c.saveGState()
-            c.setLineWidth(1.6)
-            c.setStrokeColor(rgb(light, alpha: 0.36))
+            canvas.addPath(ridge)
+            canvas.setFillColor(rgb(night, alpha: 0.28 + 0.19 * level))
+            canvas.fillPath()
+            canvas.saveGState()
+            canvas.setLineWidth(1.6)
+            canvas.setStrokeColor(rgb(light, alpha: 0.36))
             for _ in 0..<24 {
-                c.translateBy(x: 0, y: -10)
-                c.addPath(ridge)
-                c.strokePath()
+                canvas.translateBy(x: 0, y: -10)
+                canvas.addPath(ridge)
+                canvas.strokePath()
             }
-            c.restoreGState()
+            canvas.restoreGState()
         }
         // Keep the entire date inside the square crop used for library thumbnails.
-        let edge = (w - h * 0.92) / 2
-        c.label(date, x: edge, y: h * 0.77, width: w - edge * 2, size: 0.175 * h, ink: light)
-        c.label(String(time.prefix(5)), x: edge, y: h * 0.67, width: h * 0.22, size: h * 0.065, ink: light, font: "Menlo")
-        c.label(media.place?.name, x: edge + h * 0.24, y: h * 0.675, width: h * 0.68, size: h * 0.05, ink: light)
-        c.label(media.title, x: edge, y: h * 0.085, width: w - edge * 2, size: h * 0.063, ink: light)
+        let edge = (width - height * 0.92) / 2
+        canvas.label(date, x: edge, y: height * 0.77, width: width - edge * 2, size: 0.175 * height, ink: light)
+        canvas.label(String(time.prefix(5)), x: edge, y: height * 0.67, width: height * 0.22, size: height * 0.065, ink: light, font: "Menlo")
+        canvas.label(media.place?.name, x: edge + height * 0.24, y: height * 0.675, width: height * 0.68, size: height * 0.05, ink: light)
+        canvas.label(media.title, x: edge, y: height * 0.085, width: width - edge * 2, size: height * 0.063, ink: light)
     }
 
     /// A square ticket keeps both the route and the complete departure time
@@ -133,87 +133,87 @@ extension Artwork {
         )
     }
 
-    func receipt(_ c: CGContext) {
+    func receipt(_ canvas: CGContext) {
         let paper = 0xFFFEF9
         let ink = 0x18222D
         let blue = 0x1558BC
-        c.box(0, 0, 960, 1200, 0xD3DFEE)
-        c.saveGState()
-        c.setShadow(offset: CGSize(width: 0, height: -14), blur: 44, color: rgb(ink, alpha: 0.2))
-        c.box(80, 96, 800, 1008, paper)
-        c.restoreGState()
-        for x in stride(from: 96, through: 864, by: 32) {
-            c.circle(CGFloat(x), 96, 12, paper)
-            c.circle(CGFloat(x), 1104, 12, paper)
+        canvas.box(0, 0, 960, 1200, 0xD3DFEE)
+        canvas.saveGState()
+        canvas.setShadow(offset: CGSize(width: 0, height: -14), blur: 44, color: rgb(ink, alpha: 0.2))
+        canvas.box(80, 96, 800, 1008, paper)
+        canvas.restoreGState()
+        for horizontal in stride(from: 96, through: 864, by: 32) {
+            canvas.circle(CGFloat(horizontal), 96, 12, paper)
+            canvas.circle(CGFloat(horizontal), 1104, 12, paper)
         }
-        c.circle(198, 985, 52, blue)
-        c.setStrokeColor(rgb(paper))
-        c.setLineWidth(10)
-        c.setLineCap(.round)
-        c.setLineJoin(.round)
-        c.strokeLineSegments(between: [CGPoint(x: 176, y: 983), CGPoint(x: 192, y: 966)])
-        c.strokeLineSegments(between: [CGPoint(x: 192, y: 966), CGPoint(x: 220, y: 1003)])
-        c.label(russian ? "Квитанция" : "Receipt", x: 290, y: 962, width: 522, size: 70, ink: ink)
-        c.label(media.place?.name, x: 144, y: 843, width: 670, size: 50, ink: ink)
-        c.label("\(date)   \(time)", x: 146, y: 772, width: 665, size: 40, ink: ink, font: "Menlo")
-        c.label(media.title, x: 144, y: 587, width: 668, size: 54, ink: ink)
-        c.label(media.detail, x: 145, y: 508, width: 665, size: 44, ink: ink, font: "HelveticaNeue")
-        for x in stride(from: 146, to: 814, by: 24) {
-            for y in [697, 420] { c.box(CGFloat(x), CGFloat(y), 12, 3, ink) }
+        canvas.circle(198, 985, 52, blue)
+        canvas.setStrokeColor(rgb(paper))
+        canvas.setLineWidth(10)
+        canvas.setLineCap(.round)
+        canvas.setLineJoin(.round)
+        canvas.strokeLineSegments(between: [CGPoint(x: 176, y: 983), CGPoint(x: 192, y: 966)])
+        canvas.strokeLineSegments(between: [CGPoint(x: 192, y: 966), CGPoint(x: 220, y: 1003)])
+        canvas.label(russian ? "Квитанция" : "Receipt", x: 290, y: 962, width: 522, size: 70, ink: ink)
+        canvas.label(media.place?.name, x: 144, y: 843, width: 670, size: 50, ink: ink)
+        canvas.label("\(date)   \(time)", x: 146, y: 772, width: 665, size: 40, ink: ink, font: "Menlo")
+        canvas.label(media.title, x: 144, y: 587, width: 668, size: 54, ink: ink)
+        canvas.label(media.detail, x: 145, y: 508, width: 665, size: 44, ink: ink, font: "HelveticaNeue")
+        for horizontal in stride(from: 146, to: 814, by: 24) {
+            for vertical in [697, 420] { canvas.box(CGFloat(horizontal), CGFloat(vertical), 12, 3, ink) }
         }
-        c.label(russian ? "ИТОГО" : "TOTAL", x: 146, y: 325, width: 600, size: 36, ink: blue, font: "Menlo-Bold")
-        c.label(media.value, x: 140, y: 181, width: 665, size: 114, ink: ink)
+        canvas.label(russian ? "ИТОГО" : "TOTAL", x: 146, y: 325, width: 600, size: 36, ink: blue, font: "Menlo-Bold")
+        canvas.label(media.value, x: 140, y: 181, width: 665, size: 114, ink: ink)
     }
 
-    func poster(_ c: CGContext) {
+    func poster(_ canvas: CGContext) {
         let colors = [
             (0xFF7041, 0x151E3E, 0xFFE199), (0xDAE780, 0x173F37, 0xEC6A3D),
             (0x291341, 0xFFB08F, 0xEF5369), (0x1C4592, 0xFCF6DA, 0xFC723F),
             (0xFAE9B8, 0x962655, 0xFA853F), (0x1E3436, 0xFCE7A2, 0x72B6AC),
         ]
         let (background, ink, accent) = colors[variant % colors.count]
-        c.box(0, 0, 1120, 1400, background)
-        c.label(media.displayDate ?? date, x: 68, y: 1273, width: 470, size: 60, ink: ink)
-        c.label(media.value ?? String(time.prefix(5)), x: 554, y: 1273, width: 498, size: 60, ink: ink, right: true)
-        c.box(70, 1220, 980, 5, ink)
-        c.saveGState()
-        c.translateBy(x: 560, y: 815)
+        canvas.box(0, 0, 1120, 1400, background)
+        canvas.label(media.displayDate ?? date, x: 68, y: 1273, width: 470, size: 60, ink: ink)
+        canvas.label(media.value ?? String(time.prefix(5)), x: 554, y: 1273, width: 498, size: 60, ink: ink, right: true)
+        canvas.box(70, 1220, 980, 5, ink)
+        canvas.saveGState()
+        canvas.translateBy(x: 560, y: 815)
         switch (variant / 12) % 4 {
         case 0:
-            c.circle(0, 0, 352, ink)
+            canvas.circle(0, 0, 352, ink)
             for radius in stride(from: 316, through: 150, by: -18) {
-                c.circle(0, 0, CGFloat(radius), background)
-                c.circle(0, 0, CGFloat(radius - 4), ink)
+                canvas.circle(0, 0, CGFloat(radius), background)
+                canvas.circle(0, 0, CGFloat(radius - 4), ink)
             }
-            c.circle(0, 0, 114, accent)
-            c.circle(0, 0, 26, background)
+            canvas.circle(0, 0, 114, accent)
+            canvas.circle(0, 0, 26, background)
         case 1:
-            c.rotate(by: .pi / 9)
-            for i in 0..<6 {
-                let x = CGFloat(i) * 126 - 366
-                let y = i.isMultiple(of: 2) ? -205.0 : -282.0
-                c.box(x, y, 101, 485, i < 3 ? ink : accent)
-                c.circle(x + 50, y + 430, 16, background)
+            canvas.rotate(by: .pi / 9)
+            for index in 0..<6 {
+                let column = CGFloat(index) * 126 - 366
+                let bottom = index.isMultiple(of: 2) ? -205.0 : -282.0
+                canvas.box(column, bottom, 101, 485, index < 3 ? ink : accent)
+                canvas.circle(column + 50, bottom + 430, 16, background)
             }
         case 2:
-            for i in 0..<3 {
-                let x = CGFloat(i - 1) * 274
-                c.circle(x, 100, 205, i == 1 ? accent : ink)
-                c.circle(x, -100, 205, i == 1 ? ink : accent)
+            for index in 0..<3 {
+                let horizontal = CGFloat(index - 1) * 274
+                canvas.circle(horizontal, 100, 205, index == 1 ? accent : ink)
+                canvas.circle(horizontal, -100, 205, index == 1 ? ink : accent)
             }
         default:
             let petals = 7 + variant % 13
             for index in 0..<petals {
-                c.rotate(by: 2 * .pi / CGFloat(petals))
-                c.setFillColor(rgb(index.isMultiple(of: 2) ? accent : ink))
+                canvas.rotate(by: 2 * .pi / CGFloat(petals))
+                canvas.setFillColor(rgb(index.isMultiple(of: 2) ? accent : ink))
                 let petal = CGRect(x: -460 / CGFloat(petals), y: 54, width: 920 / CGFloat(petals), height: 302)
-                if (variant / 7).isMultiple(of: 2) { c.fillEllipse(in: petal) } else { c.fill(petal) }
+                if (variant / 7).isMultiple(of: 2) { canvas.fillEllipse(in: petal) } else { canvas.fill(petal) }
             }
         }
-        c.restoreGState()
-        c.label(media.title, x: 61, y: 305, width: 994, size: 130, ink: ink)
-        c.label(media.detail, x: 68, y: 189, width: 980, size: 60, ink: ink, font: "HelveticaNeue")
-        c.box(70, 139, 980, 5, ink)
-        c.label(media.place?.name, x: 69, y: 56, width: 980, size: 48, ink: ink)
+        canvas.restoreGState()
+        canvas.label(media.title, x: 61, y: 305, width: 994, size: 130, ink: ink)
+        canvas.label(media.detail, x: 68, y: 189, width: 980, size: 60, ink: ink, font: "HelveticaNeue")
+        canvas.box(70, 139, 980, 5, ink)
+        canvas.label(media.place?.name, x: 69, y: 56, width: 980, size: 48, ink: ink)
     }
 }

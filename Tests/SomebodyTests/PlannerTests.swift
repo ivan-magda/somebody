@@ -165,7 +165,7 @@ extension PlannerTests {
 
     @Test func preservesJoinersAndQuotedColons() throws {
         var input = profile
-        input.contacts = [Person(id: "one", givenName: "علی‌رضا", nickname: #"👨‍👩‍👧 "family": \ "#)]
+        input.contacts = [Person(id: "one", givenName: "علی\u{200C}رضا", nickname: #"👨‍👩‍👧 "family": \ "#)]
         let data = try JSON.encode(input)
         let plan = try Planner.expand(Profile.decode(data))
         #expect(plan.contacts == input.contacts)
