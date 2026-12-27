@@ -57,7 +57,7 @@ struct SomebodyHelper: App {
                     try await job.run()
                 } catch {
                     self.error = error.localizedDescription
-                    let folder = URL.documentsDirectory.appendingPathComponent(run.uuidString)
+                    let folder = Handoff(documents: .documentsDirectory, run: run).folder
                     try? JSON.write(error.localizedDescription, to: folder.appendingPathComponent("error.json"))
                 }
             }

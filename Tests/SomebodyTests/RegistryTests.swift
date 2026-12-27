@@ -60,3 +60,38 @@ struct RegistryTests {
         #expect(!supported("26.5", "iPhone", true, "x86_64"))
     }
 }
+
+extension RegistryTests {
+    @Test func cleanupIsScopedToAbandonedStagingDirectories() throws {
+        let files = FileManager.default
+        let home = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try files.createDirectory(at: home, withIntermediateDirectories: false)
+        defer { try? files.removeItem(at: home) }
+        let first = Handoff(documents: home, run: UUID())
+        let second = Handoff(documents: home, run: UUID())
+        let unrelated = home.appendingPathComponent(UUID().uuidString)
+        try Data("untouched".utf8).write(to: unrelated)
+        try Data("receipt".utf8).write(to: first.receipt)
+        try first.prepare()
+        try Data("movie".utf8).write(to: first.folder.appendingPathComponent("left.mov"))
+        try second.prepare()
+        #expect(!files.fileExists(atPath: first.folder.path))
+        #expect(files.fileExists(atPath: second.folder.path))
+        #expect(try Data(contentsOf: first.receipt) == Data("receipt".utf8))
+        #expect(try Data(contentsOf: unrelated) == Data("untouched".utf8))
+    }
+
+    @Test func retryDoesNotRedirectFailedCopiesToPrimary() throws {
+        let source = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "skills/somebody/references/dataset.json")
+        var report = try Report(Input(source))
+        report.finish(since: .now, recovery: .copy)
+        #expect(report.nextStep.hasSuffix(" --new"))
+        report.status = .partial
+        report.finish(since: .now, recovery: .copy)
+        #expect(report.nextStep.hasSuffix(" --new"))
+        report.status = .failed
+        report.finish(since: .now, recovery: .recreate)
+        #expect(report.nextStep.hasSuffix(" --recreate"))
+    }
+}

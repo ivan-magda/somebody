@@ -35,13 +35,21 @@ struct Report: Encodable {
         }
     }
 
-    mutating func finish(since start: ContinuousClock.Instant) {
+    mutating func finish(since start: ContinuousClock.Instant, recovery: InstallMode) {
         elapsedSeconds = start.duration(to: .now).seconds
         if let zone = deviceTimeZone, zone != summary.timeZone {
             warnings.append("Profile time zone: \(summary.timeZone). iPhone: \(zone). Apps may show times in the iPhone’s zone.")
         }
         let escaped = profilePath.replacingOccurrences(of: "'", with: "'\\''")
         let retry = "somebody install '\(escaped)'"
+        if status != .ready && recovery == .copy {
+            nextStep = "This copy is separate. The primary is unchanged. Start another copy with \(retry) --new"
+            return
+        }
+        if status != .ready && recovery == .recreate {
+            nextStep = "To create a replacement primary from these dates, run \(retry) --recreate"
+            return
+        }
         switch status {
         case .ready:
             nextStep = "Select \(device?.name ?? summary.name) in Xcode and run your app. It will request its own permissions."

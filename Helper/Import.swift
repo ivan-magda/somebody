@@ -52,7 +52,8 @@ struct Import {
         if Access.needsPrompt(store) {
             result.status = .permission
             snapshot.stores[key] = result
-            try await publish("Allow full \(key) access in the Simulator to write and verify your records.")
+            let hint = store == .photos ? " A new iPhone may take several minutes to show this prompt." : ""
+            try await publish("Allow full \(key) access in the Simulator to write and verify your records." + hint)
         }
         do {
             try await Access.require(store)

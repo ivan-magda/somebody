@@ -1,35 +1,61 @@
 import Foundation
 
+enum InstallMode {
+    case primary, copy, recreate
+}
+
 struct Installer {
     let registry: Registry
     let input: Input
-    let new: Bool
+    let mode: InstallMode
     private let files = FileManager.default
     private let environment = ProcessInfo.processInfo.environment
 
     func run() async -> Report {
         let start = ContinuousClock.now
         var report = Report(input)
+        var recovery = mode
         do {
             let lock = try registry.lock(input.digest)
             defer { withExtendedLifetime(lock) {} }
             CLI.progress(input.summary.overview)
             let simulator = try await Simulator.preflight()
-            let previous = try new ? nil : registry.primary(input.digest)
-            let token = UUID()
-            let name = previous?.device.name ?? "Somebody · \(input.plan.name) · \(token.uuidString.prefix(6))"
-            CLI.progress("\(name) · preparing dedicated iPhone")
+            var previous = try mode == .copy ? nil : registry.primary(input.digest)
+            if var record = previous {
+                report.device = record.device
+                if let current = try await simulator.existing(record.device) {
+                    recovery = .primary
+                    guard mode != .recreate else {
+                        throw Problem("Primary iPhone still exists. Omit --recreate to recheck it.")
+                    }
+                    record.device = current
+                    previous = record
+                } else {
+                    recovery = .recreate
+                    guard mode == .recreate else {
+                        throw Problem("\(record.device.label) is no longer in the Simulator inventory.")
+                    }
+                    previous = nil
+                }
+            } else if mode == .recreate {
+                recovery = .primary
+                throw Problem("No previous primary for this file. Omit --recreate.")
+            }
+
             var installation: Installation
-            if var existing = previous {
-                report.device = existing.device
-                existing.device = try await simulator.existing(existing.device)
-                installation = existing
+            if let previous {
+                installation = previous
+                if previous.initialized { report.status = .partial }
             } else {
+                let token = UUID()
+                let name = "Somebody · \(input.plan.name) · \(token.uuidString.prefix(6))"
+                CLI.progress("\(name) · creating dedicated iPhone")
                 let device = try await simulator.create(named: name)
                 report.device = device
                 let binding = Binding(udid: device.udid, token: token, digest: input.digest)
                 installation = Installation(binding: binding, device: device)
-                try registry.save(installation, new: new)
+                try registry.save(installation, new: mode == .copy)
+                if mode == .recreate { recovery = .primary }
             }
 
             let device = installation.device
@@ -42,7 +68,6 @@ struct Installer {
             } else {
                 // If a previous CLI died, its helper may still be finishing a
                 // transaction. Never write to its receipt from this process.
-                report.status = .partial
                 try await checkOwnership(installation, on: simulator)
                 await simulator.stop(on: device)
                 try await simulator.installHelper(on: device)
@@ -59,13 +84,13 @@ struct Installer {
                 // Mark initialized before the first launch. Losing app data from
                 // here on must never look like an empty, writable installation.
                 installation.initialized = true
-                try registry.save(installation, new: new)
+                try registry.save(installation, new: mode == .copy)
                 if environment["SOMEBODY_PERMISSIONS"] != "prompt" {
                     await simulator.grantInitialAccess(input.plan.stores, on: device)
                 }
             }
 
-            try files.createDirectory(at: handoff.folder, withIntermediateDirectories: false)
+            try handoff.prepare()
             defer { try? files.removeItem(at: handoff.folder) }
             if receipt.saved[Store.photos.rawValue] == nil {
                 report.stagedMediaBytes = try await stageMedia(in: handoff.folder, device: device)
@@ -91,7 +116,7 @@ struct Installer {
         } catch {
             report.errors.append(error.localizedDescription)
         }
-        report.finish(since: start)
+        report.finish(since: start, recovery: recovery)
         return report
     }
 
@@ -128,7 +153,9 @@ struct Installer {
     }
 
     private func wait(_ handoff: Handoff, on device: Device, report: inout Report) async throws {
-        let permissionLimit = environment["SOMEBODY_PERMISSION_TIMEOUT"].flatMap(Int.init) ?? 180
+        // On a freshly migrated iOS 26.5 phone the Photos request can take
+        // several minutes just to display. The deadline must include that wait.
+        let permissionLimit = environment["SOMEBODY_PERMISSION_TIMEOUT"].flatMap(Int.init) ?? 480
         var last = ContinuousClock.now
         var message = ""
         var waitingForPermission = false
@@ -159,5 +186,20 @@ struct Installer {
             }
             try await Task.sleep(for: .milliseconds(150))
         }
+    }
+}
+
+extension Handoff {
+    /// Normal completion uses defer. On a hard kill the next run reclaims
+    /// abandoned inputs only in this verified helper container.
+    func prepare() throws {
+        let guardFile = try FileLock(at: lock)
+        defer { withExtendedLifetime(guardFile) {} }
+        let files = FileManager.default
+        for name in try files.contentsOfDirectory(atPath: documents.path) where name.hasPrefix(Self.prefix) {
+            guard UUID(uuidString: String(name.dropFirst(Self.prefix.count))) != nil else { continue }
+            try files.removeItem(at: documents.appendingPathComponent(name))
+        }
+        try files.createDirectory(at: folder, withIntermediateDirectories: false)
     }
 }

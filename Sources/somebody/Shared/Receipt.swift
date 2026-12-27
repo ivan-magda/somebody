@@ -117,7 +117,8 @@ struct Handoff {
 
     var receipt: URL { documents.appendingPathComponent("Somebody.json") }
     var lock: URL { documents.appendingPathComponent("Somebody.lock") }
-    var folder: URL { documents.appendingPathComponent(run.uuidString) }
+    static let prefix = "Somebody-run-"
+    var folder: URL { documents.appendingPathComponent(Self.prefix + run.uuidString) }
     var request: URL { folder.appendingPathComponent("request.json") }
     var progress: URL { folder.appendingPathComponent("progress.json") }
 }

@@ -23,12 +23,13 @@ enum CLI {
         Somebody \(version) — an iOS Simulator somebody has already lived in.
 
         somebody validate PROFILE.json [--json]
-        somebody install vanya|PROFILE.json [--new] [--json]
+        somebody install vanya|PROFILE.json [--new | --recreate] [--json]
         somebody --version
 
         validate   Expand the profile locally without contacting Simulator.
         install    Open a dedicated iPhone and verify its records.
         --new      Create a separate copy, keeping the primary iPhone intact.
+        --recreate Replace a missing primary only after verifying its absence.
         --json     Write one JSON result to stdout and progress to stderr.
         """
 
@@ -39,9 +40,11 @@ enum CLI {
         do {
             if args == ["--version"] { print(version); return }
             if args == ["--help"] || args == ["-h"] { print(help); return }
-            let positional = args.filter { $0 != "--json" && $0 != "--new" }
+            let options = ["--json", "--new", "--recreate"]
+            let positional = args.filter { !options.contains($0) }
+            let modes = args.filter { $0 == "--new" || $0 == "--recreate" }
             guard positional.count == 2, !positional[1].hasPrefix("-"),
-                  !args.contains("--new") || positional[0] == "install" else { throw Problem(help) }
+                  modes.isEmpty || (modes.count == 1 && positional[0] == "install") else { throw Problem(help) }
             let source = positional[1]
             let url = URL(fileURLWithPath: source).standardizedFileURL
             path = source == "vanya" ? nil : url.path
@@ -53,12 +56,12 @@ enum CLI {
                 if json { try output(Validation(profilePath: url.path, summary: summary, plan: plan)) }
                 else { print("Valid · \(url.path)\n\(summary.overview)") }
             case "install":
-                let new = args.contains("--new")
+                let mode: InstallMode = modes.first == "--new" ? .copy : (modes.isEmpty ? .primary : .recreate)
                 let registry = try Registry(home: Registry.home)
-                let file = source == "vanya" ? try registry.vanya(new: new, now: Date()) : url
+                let file = source == "vanya" ? try registry.vanya(new: mode == .copy, now: Date()) : url
                 path = file.path
                 let input = try Input(file)
-                let report = await Installer(registry: registry, input: input, new: new).run()
+                let report = await Installer(registry: registry, input: input, mode: mode).run()
                 if json { try output(report) } else { print(report.description) }
                 exit(report.status.exitCode)
             default: throw Problem(help)
