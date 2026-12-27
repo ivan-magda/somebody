@@ -1,2 +1,104 @@
-# somebody
-An iOS Simulator somebody has already lived in.
+# Somebody
+
+*An iOS Simulator somebody has already lived in.*
+
+Open your regular iOS build on an iPhone that already has photos, videos, contacts, appointments and reminders. Start with a year in Vanya’s life, ask your agent to invent someone, or specify the exact records an app needs. Each installation has a portable JSON profile.
+
+```sh
+somebody install vanya
+```
+
+Today Vanya and his friend Lyosha are taking the train from Vladivostok to Ussuriysk. Photos still has both timetables. Calendar shows only the new departure at 20:10. Reminders says to send Lyosha the new tickets. Look for the favorite video from an earlier trip to the safari park.
+
+## Install on a Mac
+
+Use an Apple Silicon Mac with full Xcode selected and an iPhone runtime installed in **Xcode → Settings → Components**. We tested with macOS 27.3.1, Xcode 27.3 and iOS 26.5. Open Xcode once to finish installing its components.
+
+```sh
+git clone https://github.com/ivan-magda/somebody.git
+cd somebody
+make install
+export PATH="$HOME/.local/bin:$PATH"
+somebody --version
+somebody install vanya
+```
+
+Add that `export` line to your shell startup file if needed. With a prebuilt archive, unpack it and run `./install.sh` from its `Somebody` directory instead of building from source. Both routes install the CLI, signed Simulator helper, media and skill together. No SDK goes into your app.
+
+1. Watch the terminal for the new iPhone’s name and UDID. In Device Hub, select that iPhone if multiple devices are open.
+2. When asked, give **Somebody** full access to Photos on that Simulator. A fresh runtime can take several minutes to display the first prompt. The CLI prepares the other requested permissions for its helper on first launch. It never grants permissions to your app.
+3. Wait for `ready`. Choose that exact iPhone as the run destination in Xcode. Run your own target and respond to its usual permission requests.
+4. Open Photos and sort by date captured. The date added to the library is the installation date. In Calendar, look for the **Somebody** calendar. Reminders has a separate list with the same name.
+
+The profile determines the time zone. Your Mac and Simulator keep their settings. For instance, 20:10 in Vladivostok appears as 13:10 in Moscow. Both refer to the same event.
+
+## Ask an agent
+
+Link the installed skill once for the client you use. Start a fresh session from your normal app directory. The agent needs permission to write a profile outside the project and run the CLI with local CoreSimulator access.
+
+**Codex CLI**
+
+```sh
+mkdir -p "$HOME/.agents/skills"
+ln -s "$HOME/.local/libexec/somebody/skills/somebody" "$HOME/.agents/skills/somebody"
+```
+
+> $somebody Prepare a simulator with six short videos, one in January, May and September of both 2025 and 2026. Favorite two. Give five a location and leave one without GPS.
+
+> $somebody Create Maya, a bike courier in Kazan, and set up her simulator. Give her six months of Tuesday-to-Saturday shifts. Yesterday Pasha replaced a wheel for 1,750 rubles. She saved the receipt and his number. Tomorrow she wants to check the spokes.
+
+**Claude Code**
+
+```sh
+mkdir -p "$HOME/.claude/skills"
+ln -s "$HOME/.local/libexec/somebody/skills/somebody" "$HOME/.claude/skills/somebody"
+```
+
+Use `/somebody` in place of `$somebody`.
+
+Ask for **a file only** to stop after validation. Ask to **prepare a simulator** to install it. A dataset adds just what you request. A persona can have routines, shared events and a history of 1–36 months. Explicit constraints take precedence in both cases. Once the tools are installed, Vanya, validation and installation work offline. Your agent may need its own connection.
+
+## Share a profile
+
+Try the [dataset](skills/somebody/references/dataset.json) or [persona](skills/somebody/references/persona.json) from the checkout.
+
+```sh
+profile=skills/somebody/references/dataset.json
+somebody validate "$profile" --json
+somebody install "$profile"
+somebody install "$profile" --new
+```
+
+`validate` expands a finite plan without calling Simulator. In JSON, `summary` lists counts, groups and an estimated payload. The concrete records in `plan` use UTC instants. [Profile v1](skills/somebody/references/profile.md) and its [JSON Schema](skills/somebody/references/profile.schema.json) describe the input, including local dates, repeat exceptions and built-in asset names.
+
+- Save the reported profile file in Git or send it to a colleague with the same version of Somebody. It contains the anchor day, time zone, seed, generator version and records or rules. It needs no chat history or extra files.
+- A normal repeat checks the original device by saved system identifiers. User changes and unrelated records stay in place. A different file content digest gets a separate iPhone.
+- `--new` always makes another copy and leaves the primary unchanged. `somebody install vanya --new` anchors a new story today in Vladivostok. Pass a saved Vanya JSON file with `--new` to reuse the earlier dates.
+- If the primary device was removed, the CLI reports the missing UDID. Use `--recreate` with the same file or `vanya` to replace a missing primary. This refuses to replace a device that still exists.
+
+## Understand the result
+
+| Installation status | Exit | Meaning |
+| --- | ---: | --- |
+| `ready` | 0 | Every requested record passed read-back. Other stores were skipped. |
+| `partial` | 2 | Some records were confirmed, changed, lost or could not be verified. Review the field errors. |
+| `failed` | 1 | Installation did not start or no records were written. Check the reported step. |
+
+With `--json`, progress goes to stderr and stdout contains one result. For a denied permission, open **Settings → Apps → Somebody** on the named iPhone, grant the missing access and rerun the original command. When a write’s outcome is uncertain Somebody checks it again without duplicating it. Use a fresh copy to restore the original plan. If a copy itself fails, another `--new` creates a new copy.
+
+## Scope and limits
+
+- One UTF-8 JSON file up to 2 MiB, 500 contacts, 1,500 events, 500 reminders, 600 stills, 48 videos and 512 MiB of media after expansion. Rules span at most 36 months. Dates use years 1900–2099.
+- Synthetic video is a silent three-second moving H.264 clip at 1080p and 24 fps. Generated cards, posters, timetables and receipts use local data. The [35 camera originals](Assets/CREDITS.md) include three silent videos from Primorye. A generated clip tests selection, sorting, metadata and export. Use camera footage to judge compression quality.
+- The helper checks iOS library properties. Import time, system IDs and encoded bytes can differ. No promise of identical EXIF or QuickTime tags, automatic albums or Memories. Names and references do not send invitations.
+- Only dedicated iPhone Simulators are supported. No physical phone, iCloud, private app data, Messages, HealthKit, Files, push history, Live Photos, arbitrary codecs, external file paths or media downloads.
+
+## Remove an installation
+
+Use **Xcode → Open Developer Tool → Device Hub**. Match the exact name and UDID in the report. Shut down that iPhone and remove it only if you no longer need anything stored there. Keep the profile to reproduce its contents. Removing the CLI does not remove devices.
+
+The default prefix is `~/.local`. To uninstall, remove only the `somebody` links you created in your skills directories, `~/.local/bin/somebody` and the installed `~/.local/libexec/somebody` directory. Profiles prepared by an agent and the local bindings and Vanya files in `~/Library/Application Support/Somebody` are separate. Keep the bindings to recheck existing installations.
+
+## Develop
+
+`make test` runs Swift Testing and builds the helper. `make package` produces `.build/somebody-macos-arm64.tar.gz` and prints its SHA-256.
