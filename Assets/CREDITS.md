@@ -54,7 +54,7 @@ The 32 photographs and 3 videos in `Media/` show Vladivostok and nearby Primorye
 ## Preparation
 
 - JPEGs use sRGB and measure up to 1,280 pixels on the longer side. We normalized orientation, removed camera metadata and re-encoded the photos. For `fountain.jpg` and `quay.jpg` we included the 330-pixel Commons previews to limit detail on bystanders.
-- The three WebM recordings were converted to silent H.264 MOV files at 30 fps, with square pixels and no source metadata. `cat.mov` keeps the whole video at 1920 × 1080 (16.8 s). `bears.mov` shows the first 10.17 s and `train.mov` an 8.8 s excerpt. Both excerpts are 960 × 540.
+- The three WebM recordings were converted to silent H.264 MOV files at 30 fps, with square pixels and no source metadata. We converted the decoded frames to BT.709 and set the color primaries, transfer function and matrix explicitly. `cat.mov` keeps the whole video at 1920 × 1080 (16.8 s). `bears.mov` shows the first 10.17 s and `train.mov` an 8.8 s excerpt. Both excerpts are 960 × 540.
 - The original media checksums matched the Commons image information records. The checksums below cover the packaged files before import.
 
 ## SHA-256
@@ -65,11 +65,11 @@ From the directory containing this file, run `grep -E '^[0-9a-f]{64}  Media/' CR
 812e6f7231b66bfbacca044907fb48957355bfd85f6ade6acb0b1b509a84308a  Media/aquarium.jpg
 f88414ef337272a84a569e5175d053c509273ae161fbf031275f1b0e87bf0d55  Media/bay.jpg
 a61741edda85aeb3bf98daa2e189585d0b1f464f5e12e14db6493e91ee463b85  Media/beacon.jpg
-ce8f5e1ebd04be84ccbcad046698aa60b77366677478ef2e9fc389f85d0e8efe  Media/bears.mov
+5b841ed18d7494f4f311514c2b064b6efec89c707d142b8260553bab7b53666e  Media/bears.mov
 52d7540b489915c50fb0848c7443efe9742c2f0ed1d7697b2a68d695d1d5c865  Media/boardwalk.jpg
 8b3700f673d587a22d29b8f92e9decda6ad8cc5dcfb2abc36a3f4319c50d2830  Media/bridge.jpg
 e41340bd558aff1ce5eff41591f8372d4af9e24f6b167971ce23eed3a9eb7365  Media/cape.jpg
-f8fa96d684f1194709a13f0df6487edb364e9bde2473922c5a0860b46361e895  Media/cat.mov
+347bd0a181f2c71adac32118d4c9727309ba1c7c584742b57f5d8aaf30c596bc  Media/cat.mov
 ba021ccf0cf23513d88b6b5d20330d52672547b8c65382d6b7b39d50c0328ab5  Media/city.jpg
 694709b3a1a08dc6d8d4d8bb83bfd1ba210babe81a20c241215ce2c1e08e7793  Media/cliffs.jpg
 0f98f9016b6371ecf3faff9f3bf3f17d2eab702fef7b739c1cb46a00a7e21c9f  Media/dome.jpg
@@ -92,7 +92,7 @@ d7309bd3afca10beca3ad252c85c9c39ac61e0e486946ff615c6110efe1836c9  Media/raccoon.
 6f4a127d2f7d3fdb6014a402611b611ba4f550d004e5da709fd416bdf364f127  Media/shore.jpg
 a3dedbeba11a701b1faed3f67c72e2fcecde480241b519fe0436aba77b2be818  Media/starfish.jpg
 cdb3835b7d0cceb74d288c8d745c6fdcc42182442506ca963c3c76ef8c721b73  Media/terminal.jpg
-cefe2b4d34a35b2f436cb83feb6da2c8d0711c2252809deeffcc8132c5809f3c  Media/train.mov
+0c2d7abdf54dee396c84731e84a47096b4e69e7f4121f5dcc37af025762a40b7  Media/train.mov
 856b00adee7c2bf7767249de41a11591428db8651b0f28043bd66f4b9049a95b  Media/treetops.jpg
 fd01afcb6a28b37fb5d1696eaafcfd8a7787515685031e22fb5614fba41ef54b  Media/wildcat.jpg
 1df457b42061e8526a6179307f43a0e80fa26c7a995e71e80f1b69d4ddd229bc  Media/wires.jpg
