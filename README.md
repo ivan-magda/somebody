@@ -54,7 +54,7 @@ mkdir -p "$HOME/.claude/skills"
 ln -s "$HOME/.local/libexec/somebody/skills/somebody" "$HOME/.claude/skills/somebody"
 ```
 
-Use `/somebody` in place of `$somebody`.
+Use `/somebody` in place of `$somebody`. We tested the persona and six-video requests with Claude Code 2.1.358. The primary client was Codex CLI 0.180.0.
 
 Ask for **a file only** to stop after validation. Ask to **prepare a simulator** to install it. A dataset adds just what you request. A persona can have routines, shared events and a history of 1–36 months. Explicit constraints take precedence in both cases. Once the tools are installed, Vanya, validation and installation work offline. Your agent may need its own connection.
 
@@ -101,4 +101,4 @@ The default prefix is `~/.local`. To uninstall, remove only the `somebody` links
 
 ## Develop
 
-`make test` runs Swift Testing and builds the helper. `make package` produces `.build/somebody-macos-arm64.tar.gz` and prints its SHA-256.
+`make test` runs Swift Testing and builds the helper. `make package` creates `.build/somebody-macos-arm64.tar.gz`, checks the unpacked installation and prints its SHA-256.
