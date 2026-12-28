@@ -26,23 +26,26 @@ enum Tool {
         process.standardError = errors
         process.standardInput = FileHandle.nullDevice
         let label = arguments.prefix(2).joined(separator: " ")
+        try Task.checkCancellation()
         try process.run()
         let start = ContinuousClock.now
         let deadline = start + .seconds(timeout)
-        var nextUpdate = start + .seconds(60)
+        let interval = Duration.seconds(CLI.interactive ? 1 : 60)
+        var nextUpdate = start + interval
         do {
             while process.isRunning {
                 guard ContinuousClock.now < deadline else { throw Problem("\(label) timed out after \(timeout)s") }
                 if let activity, ContinuousClock.now >= nextUpdate {
-                    CLI.progress("\(activity) · \(Int(start.duration(to: .now).seconds))s elapsed")
-                    nextUpdate = .now + .seconds(60)
+                    CLI.statusLine("\(Int(start.duration(to: .now).seconds))s · \(activity)")
+                    nextUpdate = .now + interval
                 }
-                try await Task.sleep(for: .milliseconds(40))
+                let delay = start.duration(to: .now) < .seconds(1) ? 20 : 200
+                try await Task.sleep(for: .milliseconds(delay))
             }
         } catch {
             if process.isRunning {
                 process.terminate()
-                try? await Task.sleep(for: .milliseconds(300))
+                await Task { try? await Task.sleep(for: .milliseconds(300)) }.value
                 if process.isRunning { kill(process.processIdentifier, SIGKILL) }
             }
             throw error

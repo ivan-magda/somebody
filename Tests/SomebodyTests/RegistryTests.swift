@@ -129,3 +129,36 @@ extension RegistryTests {
         #expect(!report.nextStep.contains("Settings"))
     }
 }
+
+extension RegistryTests {
+    @Test func stagedMediaMovesIntoOnlyTheNewRequest() throws {
+        let files = FileManager.default
+        let home = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let prepared = home.appendingPathComponent("prepared")
+        try files.createDirectory(at: prepared, withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: home) }
+        let job = Handoff(documents: home, run: UUID())
+        let original = Data("fixture".utf8)
+        try original.write(to: prepared.appendingPathComponent("photo.jpg"))
+        try job.prepare(staging: prepared)
+        #expect(!files.fileExists(atPath: prepared.path))
+        #expect(try Data(contentsOf: job.folder.appendingPathComponent("photo.jpg")) == original)
+    }
+
+    @Test func readySummaryNamesTheNextActionAndExplainsFirstImportOnly() throws {
+        let source = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "skills/somebody/references/dataset.json")
+        var report = try Report(Input(source))
+        report.device = Device(udid: UUID(), name: "Example", runtime: "test", iOS: "26.5")
+        report.stores["photos"]?.confirmed = 2
+        report.status = .ready
+        report.finish(since: .now, recovery: .primary)
+        #expect(report.description.contains("2 verified"))
+        #expect(report.description.contains("Test clips: 1"))
+        #expect(!report.description.contains("Bundled media"))
+        #expect(report.description.contains("Select Example in Xcode"))
+        #expect(!report.description.contains("CPU"))
+        report.stagedMediaBytes = 100
+        #expect(report.description.contains("CPU"))
+    }
+}

@@ -1,0 +1,181 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		3AEDA12B4B039AF25934D7BE /* PhotoAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27E6A3A65B857716F6E11F0B /* PhotoAccess.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		01105EC51CC268C3168D7D5D /* PhotoAccess.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = PhotoAccess.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		27E6A3A65B857716F6E11F0B /* PhotoAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoAccess.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		0C58A138DAA1D801239D8610 /* Consent */ = {
+			isa = PBXGroup;
+			children = (
+				27E6A3A65B857716F6E11F0B /* PhotoAccess.swift */,
+			);
+			path = Consent;
+			sourceTree = "<group>";
+		};
+		1C86DF76202CB65C3EA3D5D5 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				01105EC51CC268C3168D7D5D /* PhotoAccess.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		87BB77A20394EF2A7EAEB0D2 = {
+			isa = PBXGroup;
+			children = (
+				0C58A138DAA1D801239D8610 /* Consent */,
+				1C86DF76202CB65C3EA3D5D5 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		E5290CC137B40A4E792A0578 /* PhotoAccess */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8DCC46CEB1584598FB3F3D47 /* Build configuration list for PBXNativeTarget "PhotoAccess" */;
+			buildPhases = (
+				2967B82D0F019BB8930E5701 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PhotoAccess;
+			packageProductDependencies = (
+			);
+			productName = PhotoAccess;
+			productReference = 01105EC51CC268C3168D7D5D /* PhotoAccess.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		4EC9AAF2842D9B346320D3D4 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = 420D513EB21B37A999EC0A65 /* Build configuration list for PBXProject "SimulatorAccess" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 87BB77A20394EF2A7EAEB0D2;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 1C86DF76202CB65C3EA3D5D5 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				E5290CC137B40A4E792A0578 /* PhotoAccess */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		2967B82D0F019BB8930E5701 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3AEDA12B4B039AF25934D7BE /* PhotoAccess.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		48CB393DF05C80F6F29BD747 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.ivanmagda.Somebody.PhotoAccess;
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		5F2C805CBF62E6366E27BF58 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.ivanmagda.Somebody.PhotoAccess;
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		8B468AC0565934B54008B429 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		B29DE99780E6DD23EC10CD3A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		420D513EB21B37A999EC0A65 /* Build configuration list for PBXProject "SimulatorAccess" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8B468AC0565934B54008B429 /* Debug */,
+				B29DE99780E6DD23EC10CD3A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		8DCC46CEB1584598FB3F3D47 /* Build configuration list for PBXNativeTarget "PhotoAccess" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5F2C805CBF62E6366E27BF58 /* Debug */,
+				48CB393DF05C80F6F29BD747 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 4EC9AAF2842D9B346320D3D4 /* Project object */;
+}

@@ -70,6 +70,9 @@ struct ReceiptTests {
         try files.createDirectory(at: handoff.folder, withIntermediateDirectories: false)
         defer { try? files.removeItem(at: handoff.folder) }
         try Data().write(to: handoff.request)
+        #expect(throws: Problem.self) { try handoff.requireActive(before: nil, store: .photos) }
+        let host = try FileLock(at: handoff.request)
+        defer { withExtendedLifetime(host) {} }
         try handoff.requireActive(before: nil, store: .photos)
         try handoff.requireActive(before: .now + .seconds(10), store: .contacts)
         #expect(throws: Problem.self) { try handoff.requireActive(before: .now, store: .reminders) }

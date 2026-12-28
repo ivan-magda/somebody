@@ -25,10 +25,13 @@ somebody install vanya
 
 Add that `export` line to your shell startup file if needed. If you built a local archive with `make package`, unpack it and run `./install.sh` from its `Somebody` directory instead of building from source. Both routes install the CLI, ad hoc signed Simulator helper, media and skill together. No SDK goes into your app.
 
-1. Watch the terminal for the new iPhone’s name and UDID. In Device Hub, select that iPhone if multiple devices are open.
-2. When asked, give **Somebody** full access to Photos on that Simulator. A fresh runtime can take several minutes to display the first prompt. The CLI prepares the other requested permissions for its helper on first launch. It never grants permissions to your app.
-3. Wait for `ready`. Choose that exact iPhone as the run destination in Xcode. Run your own target and respond to its usual permission requests.
-4. Open Photos and sort by date captured. The date added to the library is the installation date. In Calendar, look for the **Somebody** calendar. Reminders has a separate list with the same name.
+1. Wait for `Ready`. On a newly created iPhone, Somebody sets up access for its helper and verifies the imported records. The first launch can take several minutes.
+2. Select the named iPhone in Xcode and run your app. It requests its own permissions.
+3. In Photos, sort by date captured. In Calendar and Reminders, look for the calendar and list named **Somebody**.
+
+The helper uses iOS APIs inside that Simulator. It closes after a successful import and stays installed to verify future runs. iOS may use several CPU cores for a few minutes while Photos analyzes new media, even after the helper has closed.
+
+For media imports on a new iPhone, Somebody grants its helper full Photos access on that Simulator. If the Xcode grant has no effect, a bundled UI test taps **Allow Full Access** only on the recognized English Somebody prompt. If automatic setup is unavailable, follow the terminal prompt. With limited access, verification requires all imported assets to remain visible. To handle all permission prompts yourself, run `SOMEBODY_PERMISSIONS=prompt somebody install vanya` on first installation.
 
 The profile determines the time zone. Your Mac and Simulator keep their settings. For instance, 20:10 in Vladivostok appears as 13:10 in Moscow. Both refer to the same event.
 

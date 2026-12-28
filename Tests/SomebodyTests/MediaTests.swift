@@ -114,3 +114,27 @@ struct MediaTests {
         #expect(changed > firstPixels.count / 20)
     }
 }
+
+extension MediaTests {
+    @Test func repeatedOriginalsHaveIndependentStagingFiles() async throws {
+        let folder = try directory()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let input = Profile(
+            kind: .dataset, id: "copies", locale: "en", timeZone: "UTC", anchor: "2026-01-01", seed: 1,
+            media: [
+                MediaSpec(id: "first", template: .bundled, capturedAt: "2026-01-01T10:00", asset: "bay.jpg"),
+                MediaSpec(id: "second", template: .bundled, capturedAt: "2026-01-02T10:00", asset: "bay.jpg")
+            ]
+        )
+        let original = try Resources.asset(named: "bay.jpg", field: "asset")
+        let expected = try Data(contentsOf: original)
+        let bytes = try await MediaRenderer.stage(Planner.expand(input), in: folder)
+        #expect(bytes == 2 * expected.count)
+        let first = folder.appendingPathComponent("first.jpg")
+        let second = folder.appendingPathComponent("second.jpg")
+        #expect(try Data(contentsOf: first) == expected)
+        try FileManager.default.removeItem(at: first)
+        #expect(try Data(contentsOf: second) == expected)
+        #expect(try Data(contentsOf: original) == expected)
+    }
+}

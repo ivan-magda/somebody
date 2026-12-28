@@ -69,7 +69,9 @@ enum CLI {
                 let file = source == "vanya" ? try registry.vanya(new: mode == .copy, now: Date()) : url
                 path = file.path
                 let input = try Input(file)
-                let report = await Installer(registry: registry, input: input, mode: mode).run()
+                let installer = Installer(registry: registry, input: input, mode: mode)
+                let report = await install(installer)
+                if interactive { statusLine("") }
                 if json { try output(report) } else { print(report.description) }
                 exit(report.status.exitCode)
             default: throw Problem(help)
@@ -83,13 +85,41 @@ enum CLI {
         }
     }
 
+    /// Keep the CLI alive long enough to stop its UI test and helper on Ctrl-C.
+    private static func install(_ installer: sending Installer) async -> Report {
+        let task = Task { await installer.run() }
+        let sources = [SIGINT, SIGTERM].map { number in
+            signal(number, SIG_IGN)
+            let source = DispatchSource.makeSignalSource(signal: number, queue: .global())
+            source.setEventHandler { task.cancel() }
+            source.resume()
+            return source
+        }
+        defer { sources.forEach { $0.cancel() } }
+        return await task.value
+    }
+
     static func output(_ value: some Encodable) throws {
         var data = try JSON.encode(value)
         data.append(0x0a)
         FileHandle.standardOutput.write(data)
     }
 
+    static let interactive = isatty(STDERR_FILENO) == 1
+        && ProcessInfo.processInfo.environment["TERM"] != "dumb"
+        && !CommandLine.arguments.contains("--json")
+
+    /// Keep a single live status line in a terminal. Pipes and agents get plain lines.
+    static func statusLine(_ message: String) {
+        guard interactive else { progress(message); return }
+        var size = winsize()
+        let width = ioctl(STDERR_FILENO, TIOCGWINSZ, &size) == 0 && size.ws_col > 0 ? Int(size.ws_col) : 80
+        let line = String(message.prefix(max(1, width - 1)))
+        FileHandle.standardError.write(Data(("\r\u{1B}[2K" + line).utf8))
+    }
+
     static func progress(_ message: String) {
+        if interactive { statusLine("") }
         FileHandle.standardError.write(Data((message + "\n").utf8))
     }
 }

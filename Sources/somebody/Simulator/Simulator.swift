@@ -98,12 +98,15 @@ struct Simulator {
         return result
     }
 
-    func open(_ device: Device) async throws {
+    func boot(_ device: Device) async throws {
         // A fresh guest Mac can spend more than five minutes on migration.
         try await Tool.simctl(
             ["bootstatus", device.id, "-b"], timeout: 600,
-            activity: "\(device.name) · waiting for iOS to finish starting"
+            activity: CLI.interactive ? "Starting iOS…" : "\(device.name) · waiting for iOS to finish starting"
         )
+    }
+
+    func show(_ device: Device) async throws {
         let hub = developer.deletingLastPathComponent().appendingPathComponent("Applications/DeviceHub.app")
         if FileManager.default.fileExists(atPath: hub.path) {
             try await Tool.run("/usr/bin/open", ["-a", hub.path, "devices://device/open?id=\(device.id)"])
@@ -126,9 +129,9 @@ struct Simulator {
     }
 
     func grantInitialAccess(_ stores: [Store], on device: Device) async {
-        // The iOS 26.5 Photos service still prompts after a simctl grant.
+        // The helper checks the effective access even after a successful grant.
         // Never override a permission decision on an existing installation.
-        for store in stores where store != .photos {
+        for store in stores {
             do {
                 try await Tool.simctl(["privacy", device.id, "grant", store.rawValue, bundleID], timeout: 20)
             } catch {

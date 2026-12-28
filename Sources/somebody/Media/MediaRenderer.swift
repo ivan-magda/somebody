@@ -4,6 +4,31 @@ import ImageIO
 import UniformTypeIdentifiers
 
 enum MediaRenderer {
+    static func stage(_ plan: Plan, in folder: URL) async throws -> Int {
+        var bytes = 0
+        var originals: [String: URL] = [:]
+        for (index, item) in plan.media.enumerated() {
+            try Task.checkCancellation()
+            if index == 0 || index % 100 == 0 || (item.isVideo && item.asset == nil && index % 5 == 0) {
+                CLI.statusLine("Preparing media · \(plan.media.count - index) remaining")
+            }
+            let url = folder.appendingPathComponent(item.filename)
+            if let name = item.asset {
+                let source = try originals[name] ?? Resources.asset(named: name, field: item.id + ".asset")
+                try FileManager.default.copyItem(at: source, to: url)
+                originals[name] = url
+            } else {
+                try await MediaRenderer.render(item, in: plan, to: url)
+            }
+            guard let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > 0 else {
+                throw Problem(item.id, "missing or empty media file")
+            }
+            bytes += size
+            guard bytes <= Planner.maxBytes else { throw Problem(item.id, "rendered media exceeds 512 MiB") }
+        }
+        return bytes
+    }
+
     static func render(_ media: Media, in plan: Plan, to url: URL) async throws {
         let artwork = try Artwork(media, plan: plan)
         switch media.template {

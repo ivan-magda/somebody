@@ -18,14 +18,39 @@ struct Installer {
         do {
             let lock = try registry.lock(input.digest)
             defer { withExtendedLifetime(lock) {} }
-            CLI.progress(input.summary.overview)
+            let total = input.summary.counts.values.reduce(0, +)
+            let size = ByteCountFormatter.string(fromByteCount: Int64(input.plan.estimatedMediaBytes), countStyle: .file)
+            let estimate = input.plan.media.isEmpty ? "" : " · about \(size) of media"
+            CLI.progress("Preparing \(input.plan.name) · \(total) \(total == 1 ? "record" : "records")\(estimate)")
             let simulator = try await Simulator.preflight()
-            let target = try await resolve(simulator, report: &report, recovery: &recovery)
-            let (handoff, receipt) = try await prepare(target, on: simulator)
+            let (target, created) = try await resolve(simulator, report: &report, recovery: &recovery)
+            let automatic = !target.initialized && environment["SOMEBODY_PERMISSIONS"] != "prompt"
+            // On a fresh phone, rendering is independent of iOS migration.
+            // Repeats first consult the receipt so they never re-encode saved media.
+            let staging = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            let prewarm = created && !input.plan.media.isEmpty
+            if prewarm {
+                try files.createDirectory(at: staging, withIntermediateDirectories: false,
+                                          attributes: [.posixPermissions: 0o700])
+            }
+            defer { if prewarm { try? files.removeItem(at: staging) } }
+            let plan = input.plan
+            async let rendered = prewarm ? MediaRenderer.stage(plan, in: staging) : 0
+            let (handoff, receipt) = try await prepare(target, on: simulator, automatic: automatic)
+            report.stagedMediaBytes = try await rendered
             report.observe(Snapshot(plan: input.plan, receipt: receipt))
-            try await launch(handoff, receipt: receipt, device: target.device, simulator: simulator, report: &report)
+            let access = InstallAccess(
+                simulator: simulator, device: target.device, handoff: handoff,
+                automatic: automatic
+            )
+            try await launch(access, receipt: receipt, staging: prewarm ? staging : nil, report: &report)
+            do {
+                try await simulator.show(target.device)
+            } catch {
+                report.warnings.append("Could not open the Simulator window: \(error.localizedDescription)")
+            }
         } catch {
-            report.errors.append(error.localizedDescription)
+            report.errors.append(error is CancellationError ? "Installation cancelled." : error.localizedDescription)
         }
         report.finish(since: start, recovery: recovery)
         return report
@@ -33,7 +58,7 @@ struct Installer {
 
     private func resolve(
         _ simulator: Simulator, report: inout Report, recovery: inout InstallMode
-    ) async throws -> Installation {
+    ) async throws -> (Installation, Bool) {
         if mode != .copy, var record = try registry.primary(input.digest) {
             report.device = record.device
             if let current = try await simulator.existing(record.device) {
@@ -43,7 +68,7 @@ struct Installer {
                 record.device = current
                 report.device = current
                 if record.initialized { report.status = .partial }
-                return record
+                return (record, false)
             }
             recovery = .recreate
             guard mode == .recreate else {
@@ -55,20 +80,25 @@ struct Installer {
 
         let token = UUID()
         let name = "Somebody · \(input.plan.name) · \(token.uuidString.prefix(6))"
-        CLI.progress("\(name) · creating dedicated iPhone")
+        CLI.statusLine("Creating a dedicated iPhone…")
         let device = try await simulator.create(named: name)
         report.device = device
         let binding = Binding(udid: device.udid, token: token, digest: input.digest)
         let installation = Installation(binding: binding, device: device)
         try registry.save(installation, new: mode == .copy)
         if mode == .recreate { recovery = .primary }
-        return installation
+        return (installation, true)
     }
 
-    private func prepare(_ target: Installation, on simulator: Simulator) async throws -> (Handoff, Receipt) {
+    private func prepare(_ target: Installation, on simulator: Simulator, automatic: Bool) async throws -> (Handoff, Receipt) {
         let device = target.device
-        CLI.progress("\(device.label) · waiting for iOS \(device.iOS)")
-        try await simulator.open(device)
+        if CLI.interactive {
+            CLI.progress("iPhone: \(device.name) · iOS \(device.iOS)")
+            CLI.statusLine("Starting iOS…")
+        } else {
+            CLI.progress("\(device.label) · waiting for iOS \(device.iOS)")
+        }
+        try await simulator.boot(device)
         if target.initialized {
             // An earlier CLI may have died with its helper still writing.
             // Verify ownership before stopping or updating the app.
@@ -89,7 +119,7 @@ struct Installer {
             var initialized = target
             initialized.initialized = true
             try registry.save(initialized, new: mode == .copy)
-            if environment["SOMEBODY_PERMISSIONS"] != "prompt" {
+            if automatic {
                 await simulator.grantInitialAccess(input.plan.stores, on: device)
             }
         }
@@ -97,23 +127,40 @@ struct Installer {
     }
 
     private func launch(
-        _ handoff: Handoff, receipt: Receipt, device: Device, simulator: Simulator, report: inout Report
+        _ access: InstallAccess, receipt: Receipt, staging: URL?, report: inout Report
     ) async throws {
-        try handoff.prepare()
+        let (handoff, device, simulator) = (access.handoff, access.device, access.simulator)
+        try handoff.prepare(staging: staging)
         defer { try? files.removeItem(at: handoff.folder) }
-        if receipt.saved[Store.photos.rawValue] == nil {
-            report.stagedMediaBytes = try await stageMedia(in: handoff.folder, device: device)
+        if staging == nil && receipt.saved[Store.photos.rawValue] == nil {
+            report.stagedMediaBytes = try await MediaRenderer.stage(input.plan, in: handoff.folder)
         }
         let request = Request(
             binding: receipt.binding, plan: input.plan, permissionTimeout: environment["SOMEBODY_PERMISSION_TIMEOUT"]
         )
         try JSON.write(request, to: handoff.request)
-        CLI.progress("\(device.label) · starting verification helper")
+        let host = try FileLock(at: handoff.request)
+        defer { withExtendedLifetime(host) {} }
+        CLI.statusLine("Installing and verifying data on \(device.name)…")
         do {
-            try await simulator.start(handoff.run, on: device)
-            try await wait(handoff, on: device, permissionLimit: request.permissionSeconds, report: &report)
+            try await withTaskCancellationHandler {
+                try Task.checkCancellation()
+                try await simulator.start(handoff.run, on: device)
+                try await withThrowingTaskGroup(of: Void.self) { group in
+                    defer { group.cancelAll() }
+                    try await wait(
+                        handoff, on: device, permissionLimit: request.permissionSeconds, report: &report
+                    ) { photo in
+                        group.addTask { await access.respond(toPhotos: photo, limit: request.permissionSeconds) }
+                    }
+                }
+            } onCancel: {
+                // Invalidate the request before waiting for XCTest to exit.
+                try? FileManager.default.removeItem(at: handoff.request)
+            }
+            if report.status == .ready { await simulator.stop(on: device) }
         } catch {
-            await simulator.stop(on: device)
+            await Task { await simulator.stop(on: device) }.value
             if let last = try? JSON.read(Snapshot.self, at: handoff.progress) {
                 report.observe(last)
             }
@@ -136,35 +183,17 @@ struct Installer {
         }
     }
 
-    private func stageMedia(in folder: URL, device: Device) async throws -> Int {
-        var bytes = 0
-        for (index, item) in input.plan.media.enumerated() {
-            if index % 25 == 0 || item.isVideo {
-                CLI.progress("\(device.name) · preparing media \(index + 1)/\(input.plan.media.count)")
-            }
-            let url = folder.appendingPathComponent(item.filename)
-            if let name = item.asset {
-                let source = try Resources.asset(named: name, field: item.id + ".asset")
-                try files.copyItem(at: source, to: url)
-            } else {
-                try await MediaRenderer.render(item, in: input.plan, to: url)
-            }
-            guard let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > 0 else {
-                throw Problem(item.id, "missing or empty media file")
-            }
-            bytes += size
-            guard bytes <= Planner.maxBytes else { throw Problem(item.id, "rendered media exceeds 512 MiB") }
-        }
-        return bytes
-    }
-
-    private func wait(_ handoff: Handoff, on device: Device, permissionLimit: Int, report: inout Report) async throws {
+    private func wait(
+        _ handoff: Handoff, on device: Device, permissionLimit: Int, report: inout Report,
+        onPrompt: (Bool) -> Void
+    ) async throws {
         // On a freshly migrated iOS 26.5 phone the Photos request can take
         // several minutes just to display. The deadline must include that wait.
         var last = ContinuousClock.now
         var message = ""
         var waitingForPermission = false
-        var nextUpdate = last + .seconds(60)
+        let interval = Duration.seconds(CLI.interactive ? 1 : 60)
+        var nextUpdate = last + interval
         defer { if waitingForPermission { report.permissionSeconds += last.duration(to: .now).seconds } }
         while true {
             let failure = handoff.folder.appendingPathComponent("error.json")
@@ -177,9 +206,13 @@ struct Installer {
                     if waitingForPermission { report.permissionSeconds += last.duration(to: .now).seconds }
                     waitingForPermission = snapshot.stores.values.contains { $0.status == .permission }
                     last = .now
-                    nextUpdate = last + .seconds(60)
+                    nextUpdate = last + interval
                     message = snapshot.message
-                    CLI.progress("\(device.name) · \(message)")
+                    if waitingForPermission {
+                        onPrompt(snapshot.stores["photos"]?.status == .permission)
+                    } else if snapshot.stores.values.contains(where: { $0.status == .writing }) {
+                        CLI.statusLine(message)
+                    }
                 }
                 if snapshot.done {
                     report.observe(snapshot)
@@ -192,10 +225,10 @@ struct Installer {
                 throw Problem("Timed out on \(device.label) after \(limit)s. Last step: \(step) Check permissions or restart this iPhone and retry.")
             }
             if waitingForPermission, ContinuousClock.now >= nextUpdate {
-                CLI.progress("\(device.name) · still waiting after \(Int(last.duration(to: .now).seconds))s. \(message)")
-                nextUpdate = .now + .seconds(60)
+                CLI.statusLine("Waiting for iOS access · \(Int(last.duration(to: .now).seconds))s · \(device.name)")
+                nextUpdate = .now + interval
             }
-            try await Task.sleep(for: .milliseconds(150))
+            try await Task.sleep(for: .milliseconds(waitingForPermission ? 400 : 150))
         }
     }
 }
@@ -203,7 +236,7 @@ struct Installer {
 extension Handoff {
     /// Normal completion uses defer. On a hard kill the next run reclaims
     /// abandoned inputs only in this verified helper container.
-    func prepare() throws {
+    func prepare(staging: URL? = nil) throws {
         let guardFile = try FileLock(at: lock)
         defer { withExtendedLifetime(guardFile) {} }
         let files = FileManager.default
@@ -211,6 +244,10 @@ extension Handoff {
             guard UUID(uuidString: String(name.dropFirst(Self.prefix.count))) != nil else { continue }
             try files.removeItem(at: documents.appendingPathComponent(name))
         }
-        try files.createDirectory(at: folder, withIntermediateDirectories: false)
+        if let staging {
+            try files.moveItem(at: staging, to: folder)
+        } else {
+            try files.createDirectory(at: folder, withIntermediateDirectories: false)
+        }
     }
 }

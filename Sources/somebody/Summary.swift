@@ -51,6 +51,16 @@ struct Summary: Encodable {
         estimatedMediaBytes = plan.estimatedMediaBytes
     }
 
+    var mediaDescription: String? {
+        var parts: [String] = []
+        if generatedImages > 0 { parts.append("Generated images: \(generatedImages)") }
+        if testClips > 0 { parts.append("Test clips: \(testClips)") }
+        if bundledRecords > 0 {
+            parts.append("Bundled media: \(bundledRecords) (\(distinctOriginals) unique)")
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
     var overview: String {
         var lines = ["\(name) · \(kind.rawValue) · \(timeZone) · anchor \(anchor)"]
         if let firstDay, let lastDay { lines.append("\(firstDay) – \(lastDay)") }

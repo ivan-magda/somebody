@@ -71,8 +71,11 @@ struct Import {
             deadline = .now + permissionLimit
             result.status = .permission
             snapshot.stores[key] = result
-            let hint = store == .photos ? " A new iPhone may take several minutes to show this prompt." : ""
-            try await publish("Allow full \(key) access in the Simulator to write and verify your records." + hint)
+            if store == .photos {
+                try await publish("Waiting for Photos. Setup may take a few minutes on a new iPhone.")
+            } else {
+                try await publish("Allow full \(key) access in the Simulator to write and verify your records.")
+            }
         }
         let denial: String?
         do {

@@ -136,7 +136,7 @@ struct Handoff {
         if let deadline, ContinuousClock.now >= deadline {
             throw Problem("Timed out waiting for \(store.rawValue) access. Retry the installation.")
         }
-        guard FileManager.default.fileExists(atPath: request.path) else {
+        guard FileLock.isHeld(at: request) else {
             throw Problem("The Mac has closed this installation request.")
         }
     }

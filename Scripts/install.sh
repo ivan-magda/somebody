@@ -21,7 +21,7 @@ mkdir -p "$prefix/libexec" "$prefix/bin"
 stage=$(mktemp -d "$prefix/libexec/.somebody.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
 mkdir "$stage/current"
-cp -R somebody SomebodyHelper.app Assets skills "$stage/current/"
+cp -R somebody SomebodyHelper.app SimulatorAccess Assets skills "$stage/current/"
 touch "$stage/current/.somebody-install"
 if [[ -d "$target" ]]; then mv "$target" "$stage/previous"; fi
 if ! mv "$stage/current" "$target"; then

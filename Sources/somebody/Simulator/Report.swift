@@ -67,15 +67,28 @@ struct Report: Encodable {
     }
 
     var description: String {
+        if status == .ready, let device {
+            let count = stores.values.reduce(0) { $0 + $1.confirmed }
+            let totals = summary.stores.map { store in
+                "\(store.rawValue.capitalized) \(stores[store.rawValue]?.confirmed ?? 0)"
+            }.joined(separator: " · ")
+            var lines = [
+                "\nReady · \(count) verified in \(Int(elapsedSeconds))s · Somebody \(version)", totals, nextStep,
+                "iOS \(device.iOS) · UDID \(device.id)", "Profile: \(profilePath)"
+            ]
+            if let media = summary.mediaDescription { lines.append(media) }
+            if stagedMediaBytes > 0 {
+                lines.append("iOS may use extra CPU for a few minutes while Photos analyzes new media.")
+            }
+            return (lines + warnings).joined(separator: "\n")
+        }
         var lines = ["\(status.rawValue) · Somebody \(version)", "Profile: \(profilePath)"]
         if let device { lines.append("\(device.label) · iOS \(device.iOS)") }
         for store in Store.allCases {
             guard let item = stores[store.rawValue] else { continue }
             lines.append("\(store.rawValue): \(item.confirmed)/\(item.expected) confirmed (\(item.status.rawValue))")
         }
-        if summary.images + summary.videos > 0 {
-            lines.append("Planned: \(summary.generatedImages) generated images, \(summary.testClips) test clips, \(summary.bundledRecords) bundled records from \(summary.distinctOriginals) originals")
-        }
+        if let media = summary.mediaDescription { lines.append("Planned " + media.lowercased()) }
         lines += warnings + errors
         lines.append(nextStep)
         return lines.joined(separator: "\n")

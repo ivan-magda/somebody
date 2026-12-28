@@ -16,6 +16,8 @@ enum PhotosStore {
             for spec in plan.media {
                 let request = PHAssetCreationRequest.forAsset()
                 let options = PHAssetResourceCreationOptions()
+                // This URL belongs to the disposable handoff, never the catalog.
+                options.shouldMoveFile = true
                 options.originalFilename = spec.filename
                 request.addResource(
                     with: spec.isVideo ? .video : .photo,
@@ -113,6 +115,7 @@ enum PhotosStore {
         let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
         ])
+        output.alwaysCopiesSampleData = false
         guard reader.canAdd(output) else { throw Problem("cannot decode video") }
         let provider = reader.outputProvider(for: output)
         try reader.start()
