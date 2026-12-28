@@ -34,31 +34,55 @@ enum Resources {
     }
   #endif
 
-  static func digest(_ data: Data) -> String {
-    SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-  }
+  private static let hexDigits = Array("0123456789abcdef")
 
-  /// Input can only select an entry from the installed catalog, never a path.
-  static func asset(named name: String, field: String) throws -> URL {
-    guard name.wholeMatch(of: /[a-z][a-z0-9-]*\.(?:jpg|mov)/) != nil else {
-      throw Problem(field, "expected a built-in media name, not a path or URL")
+  static func digest(_ data: Data) -> String {
+    let hash = SHA256.hash(data: data)
+    var text = ""
+    text.reserveCapacity(SHA256.Digest.byteCount * 2)
+    for byte in hash {
+      text.append(hexDigits[Int(byte >> 4)])
+      text.append(hexDigits[Int(byte & 0x0F)])
     }
-    let catalog = try JSON.read(
-      [String: String].self,
-      at: assets.appendingPathComponent("Manifest.json")
-    )
-    guard let expected = catalog[name] else {
-      throw Problem(field, "unknown built-in media '\(name)'")
+    return text
+  }
+}
+
+// MARK: - Bundled media
+
+extension Resources {
+  /// Each planning or staging pass reads its own manifest. Still check the
+  /// contents of every original, even if it was verified during planning.
+  struct Catalog {
+    private var manifest: [String: String]?
+    private lazy var filenamePattern = /[a-z][a-z0-9-]*\.(?:jpg|mov)/
+
+    /// Input can only select an entry from the installed catalog, never a path.
+    mutating func asset(named name: String, field: String) throws -> URL {
+      guard name.wholeMatch(of: filenamePattern) != nil else {
+        throw Problem(field, "expected a built-in media name, not a path or URL")
+      }
+
+      if manifest == nil {
+        manifest = try JSON.read(
+          [String: String].self,
+          at: assets.appendingPathComponent("Manifest.json")
+        )
+      }
+      guard let expected = manifest?[name] else {
+        throw Problem(field, "unknown built-in media '\(name)'")
+      }
+
+      let file = assets.appendingPathComponent("Media").appendingPathComponent(name)
+      guard
+        let metadata = try? file.resourceValues(forKeys: [.isSymbolicLinkKey, .isRegularFileKey]),
+        metadata.isSymbolicLink == false, metadata.isRegularFile == true,
+        let data = try? Data(contentsOf: file, options: .mappedIfSafe),
+        digest(data) == expected
+      else {
+        throw Problem(field, "missing or damaged built-in media '\(name)'. Reinstall Somebody.")
+      }
+      return file
     }
-    let file = assets.appendingPathComponent("Media").appendingPathComponent(name)
-    guard
-      let metadata = try? file.resourceValues(forKeys: [.isSymbolicLinkKey, .isRegularFileKey]),
-      metadata.isSymbolicLink == false, metadata.isRegularFile == true,
-      let data = try? Data(contentsOf: file, options: .mappedIfSafe),
-      digest(data) == expected
-    else {
-      throw Problem(field, "missing or damaged built-in media '\(name)'. Reinstall Somebody.")
-    }
-    return file
   }
 }

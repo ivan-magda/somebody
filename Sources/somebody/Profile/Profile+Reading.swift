@@ -22,7 +22,9 @@ extension Profile {
     }
     // Foundation also auto-detects UTF-16/32. Even ASCII encoded that way
     // can form valid UTF-8 bytes, but contains literal NULs, illegal in JSON.
-    guard !data.contains(0), String(data: data, encoding: .utf8) != nil else {
+    let bytes = data.span
+    let hasNUL = bytes.indices.contains { bytes[$0] == 0 }
+    guard !hasNUL, (try? UTF8Span(validating: bytes)) != nil else {
       throw Problem("profile", "expected UTF-8 JSON")
     }
 
@@ -58,7 +60,19 @@ extension Profile {
   /// with the decoded shape before allowing such omissions to reach iOS.
   private static func checkProperties(of profile: Profile, in data: Data) throws {
     let input = try JSONSerialization.jsonObject(with: data)
-    let decoded = try JSONSerialization.jsonObject(with: JSON.encode(profile))
+    let encoded = try JSON.encode(profile)
+
+    // Synthesized Codable only emits keys it read. Unknown, null and duplicate
+    // keys all increase the input count. Keep the full walk for diagnostics,
+    // including when a trailing comma accompanies a misspelled field.
+    if let written = try? data.withUnsafeBytes(countWrittenProperties),
+      let known = try? encoded.withUnsafeBytes(countWrittenProperties),
+      written == known
+    {
+      return
+    }
+
+    let decoded = try JSONSerialization.jsonObject(with: encoded)
     let knownCount = try countKnownProperties(in: input, decoded: decoded, path: "profile")
 
     let writtenCount = try data.withUnsafeBytes(countWrittenProperties)

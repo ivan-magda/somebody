@@ -11,7 +11,7 @@ build:
 	swift build -c release --product somebody
 	@rm -rf "$(STAGE)/SomebodyHelper.app" "$(STAGE)/SimulatorAccess" "$(STAGE)/Assets" "$(STAGE)/skills"
 	@mkdir -p "$(STAGE)"
-	cp "$$(swift build -c release --show-bin-path)/somebody" "$(STAGE)/"
+	xcrun strip -x -o "$(STAGE)/somebody" "$$(swift build -c release --show-bin-path)/somebody"
 	./Scripts/build-helper.sh "$(STAGE)/SomebodyHelper.app"
 	./Scripts/build-access.sh "$(STAGE)/SimulatorAccess"
 	cp -R Assets skills "$(STAGE)/"

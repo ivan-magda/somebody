@@ -6,7 +6,8 @@ import Testing
 @Test(arguments: ["cat.mov", "bears.mov", "train.mov"])
 func bundledVideosHaveExportableColors(_ name: String) async throws {
   // given
-  let asset = AVURLAsset(url: try Resources.asset(named: name, field: "asset"))
+  var catalog = Resources.Catalog()
+  let asset = AVURLAsset(url: try catalog.asset(named: name, field: "asset"))
   let tracks = try await asset.loadTracks(withMediaType: .video)
   let track = try #require(tracks.first)
   let descriptions = try await track.load(.formatDescriptions)

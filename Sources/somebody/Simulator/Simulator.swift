@@ -8,6 +8,7 @@ struct Simulator {
 
   /// Supported runtimes, newest first.
   let runtimes: [Runtime]
+  let initialInventory: Data
 
   static func preflight() async throws -> Simulator {
     let helper = Resources.root.appendingPathComponent("SomebodyHelper.app")
@@ -26,7 +27,11 @@ struct Simulator {
       .deletingLastPathComponent()
       .deletingLastPathComponent()
 
-    let runtimes = try await supportedRuntimes()
+    let (inventory, listing) = try await initialListing()
+    let runtimes = listing.runtimes
+      .filter(\.isSupported)
+      .sorted { $0.version.compare($1.version, options: .numeric) == .orderedDescending }
+
     guard !runtimes.isEmpty else {
       throw Problem(
         "No available arm64 iPhone runtime (iOS 26 or later). "
@@ -37,7 +42,8 @@ struct Simulator {
       helper: helper,
       bundleID: bundleID,
       developer: developer,
-      runtimes: runtimes
+      runtimes: runtimes,
+      initialInventory: inventory
     )
   }
 }
@@ -60,15 +66,43 @@ extension Simulator {
     let state: String?
   }
 
-  private static func supportedRuntimes() async throws -> [Runtime] {
-    let listing = try await Tool.simctl(["list", "runtimes", "--json"], timeout: 45)
-    return try JSON.decode(RuntimeListing.self, from: Data(listing.utf8)).runtimes
-      .filter(\.isSupported)
-      .sorted { $0.version.compare($1.version, options: .numeric) == .orderedDescending }
+  /// Some versions of simctl return both sections in one call. A fallback
+  /// shares the preflight time limit with that first attempt.
+  private static func initialListing() async throws -> (Data, RuntimeListing) {
+    let start = ContinuousClock.now
+    let timeout = 45
+    let arguments = ["list", "runtimes", "devices", "--json"]
+    do {
+      let output = try await Tool.simctlOutput(arguments, timeout: timeout)
+      let data = Data(output.utf8)
+      let listing = try JSON.decode(RuntimeListing.self, from: data)
+      if !listing.runtimes.isEmpty {
+        return (data, listing)
+      }
+    } catch {
+      try Task.checkCancellation()
+      if start.duration(to: .now) >= .seconds(timeout) {
+        throw error
+      }
+    }
+
+    let remaining = max(1, timeout - Int(start.duration(to: .now).seconds))
+    let output = try await Tool.simctlOutput(["list", "runtimes", "--json"], timeout: remaining)
+    let data = Data(output.utf8)
+    return (data, try JSON.decode(RuntimeListing.self, from: data))
   }
 
+  /// Only reuse a positive match. A missing device needs a fresh, unfiltered
+  /// listing before a primary can be replaced or forgotten.
   func existing(_ device: Device) async throws -> Device? {
-    let listing = try await Tool.simctl(["list", "devices", "--json"])
+    if let match = try? Self.resolve(device, listing: initialInventory, runtimes: runtimes) {
+      return match
+    }
+    return try await currentDevice(device)
+  }
+
+  private func currentDevice(_ device: Device) async throws -> Device? {
+    let listing = try await Tool.simctlOutput(["list", "devices", "--json"])
     return try Self.resolve(device, listing: Data(listing.utf8), runtimes: runtimes)
   }
 
@@ -103,7 +137,9 @@ extension Simulator {
       throw Problem("No compatible iPhone device type")
     }
 
-    let output = try await Tool.simctl(["create", name, iPhone.identifier, runtime.identifier])
+    let output = try await Tool.simctlOutput([
+      "create", name, iPhone.identifier, runtime.identifier,
+    ])
     guard let udid = UUID(uuidString: output) else {
       throw Problem("simctl create did not return a UDID")
     }
@@ -128,13 +164,15 @@ extension Simulator {
     if FileManager.default.fileExists(atPath: deviceHub.path) {
       try await Tool.run(
         "/usr/bin/open",
-        ["-a", deviceHub.path, "devices://device/open?id=\(device.id)"]
+        ["-a", deviceHub.path, "devices://device/open?id=\(device.id)"],
+        captureOutput: false
       )
     } else {
       let simulator = developer.appendingPathComponent("Applications/Simulator.app")
       try await Tool.run(
         "/usr/bin/open",
-        ["-a", simulator.path, "--args", "-CurrentDeviceUDID", device.id]
+        ["-a", simulator.path, "--args", "-CurrentDeviceUDID", device.id],
+        captureOutput: false
       )
     }
   }
@@ -142,13 +180,54 @@ extension Simulator {
 
 // MARK: - Helper
 
+private struct AppInfo: Decodable {
+  let identifier: String
+  let path: String
+  let dataContainer: String
+
+  enum CodingKeys: String, CodingKey {
+    case identifier = "CFBundleIdentifier"
+    case path = "Path"
+    case dataContainer = "DataContainer"
+  }
+}
+
 extension Simulator {
+  /// Only reuse an identical bundle in the container we already verified.
+  /// If simctl cannot prove both, use the normal installation path.
+  func hasCurrentHelper(on device: Device, documents: URL) async -> Bool {
+    let arguments = ["appinfo", device.id, bundleID]
+    guard let listing = try? await Tool.simctlOutput(arguments, timeout: 15) else {
+      return false
+    }
+    return matchesHelper(in: Data(listing.utf8), documents: documents)
+  }
+
+  func matchesHelper(in listing: Data, documents: URL) -> Bool {
+    guard let app = try? PropertyListDecoder().decode(AppInfo.self, from: listing),
+      app.identifier == bundleID,
+      let container = URL(string: app.dataContainer), container.isFileURL,
+      container.appendingPathComponent("Documents").path == documents.path
+    else {
+      return false
+    }
+
+    let files = FileManager.default
+    guard app.path.hasPrefix("/"), let executable = Bundle(url: helper)?.executableURL else {
+      return false
+    }
+
+    let installed = URL(filePath: app.path).appendingPathComponent(executable.lastPathComponent)
+    return files.isExecutableFile(atPath: installed.path)
+      && files.contentsEqual(atPath: helper.path, andPath: app.path)
+  }
+
   func installHelper(on device: Device) async throws {
     try await Tool.simctl(["install", device.id, helper.path])
   }
 
   func documents(on device: Device) async throws -> URL {
-    let path = try await Tool.simctl(["get_app_container", device.id, bundleID, "data"])
+    let path = try await Tool.simctlOutput(["get_app_container", device.id, bundleID, "data"])
     guard path.hasPrefix("/"), FileManager.default.fileExists(atPath: path) else {
       throw Problem("Cannot locate the helper container")
     }
@@ -214,13 +293,13 @@ extension Simulator {
 
   func deleteVerifiedDevice(_ device: Device) async throws {
     try await Tool.simctl(["delete", device.id])
-    guard try await existing(device) == nil else {
+    guard try await currentDevice(device) == nil else {
       throw Problem("The iPhone is still listed. Check Device Hub before retrying.")
     }
   }
 
   private func isShutDown(_ installation: Installation) async throws -> Bool {
-    let listing = try await Tool.simctl(["list", "devices", "--json"])
+    let listing = try await Tool.simctlOutput(["list", "devices", "--json"])
     let data = Data(listing.utf8)
     guard let current = try Self.resolve(installation.device, listing: data, runtimes: runtimes)
     else {

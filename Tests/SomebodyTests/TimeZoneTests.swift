@@ -44,6 +44,37 @@ struct TimeZoneTests {
     #expect(error.message.hasPrefix("timeZone:"))
   }
 
+  @Test(arguments: [
+    "2026-01-01", "2026/01/01T10:03", "2026-1-01T10:03", "2026-01-01T0:03",
+    "2026-01-01T10:3", "2026-01-01T10:03:", "2026-01-01T10:03:1", "2026-01-01T10:03:04Z",
+    "2026-01-01t10:03", "2026-01-01T10:03:04\n", "2026-０1-01T10:03",
+  ])
+  func malformedTimeReportsTheFormat(_ value: String) throws {
+    // given
+    let clock = try ProfileClock("UTC")
+
+    // when
+    let error = try #require(throws: Problem.self) {
+      try clock.parse(value, field: "start")
+    }
+
+    // then
+    #expect(error.message == "start: expected local YYYY-MM-DDTHH:mm or YYYY-MM-DDTHH:mm:ss")
+  }
+
+  @Test func secondsAreOptionalButPreserved() throws {
+    // given
+    let clock = try ProfileClock("UTC")
+
+    // when
+    let minute = try clock.parse("2024-02-29T23:59", field: "start")
+    let second = try clock.parse("2024-02-29T23:59:58", field: "start")
+
+    // then
+    #expect(clock.local(minute) == "2024-02-29T23:59:00")
+    #expect(second.timeIntervalSince(minute) == 58)
+  }
+
   @Test func indiaZonePreservesHalfHourAndCivilDay() throws {
     // given
     let input = Profile(

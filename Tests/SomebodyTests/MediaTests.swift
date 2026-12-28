@@ -163,7 +163,8 @@ extension MediaTests {
         ),
       ]
     )
-    let original = try Resources.asset(named: "bay.jpg", field: "asset")
+    var catalog = Resources.Catalog()
+    let original = try catalog.asset(named: "bay.jpg", field: "asset")
     let expected = try Data(contentsOf: original)
     let first = folder.appending(path: "first.jpg")
     let second = folder.appending(path: "second.jpg")

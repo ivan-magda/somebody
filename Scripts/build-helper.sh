@@ -10,6 +10,7 @@ xcrun --sdk iphonesimulator swiftc -swift-version 6 -O -whole-module-optimizatio
     -target arm64-apple-ios26.0-simulator -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" \
     -module-name SomebodyHelper -parse-as-library \
     Sources/somebody/Shared/*.swift Helper/*.swift -o "$app/SomebodyHelper"
+xcrun strip -x "$app/SomebodyHelper"
 metadata=$(mktemp)
 trap 'rm -f "$metadata"' EXIT
 xcrun actool --output-format human-readable-text --platform iphonesimulator --minimum-deployment-target 26.0 \

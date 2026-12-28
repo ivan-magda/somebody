@@ -4,6 +4,7 @@ extension MediaRenderer {
   /// Write every media file of a plan and return their total size.
   static func stage(_ plan: Plan, in folder: URL) async throws -> Int {
     var totalBytes = 0
+    var catalog = Resources.Catalog()
     var originals: [String: URL] = [:]
     for (index, item) in plan.media.enumerated() {
       try Task.checkCancellation()
@@ -15,7 +16,7 @@ extension MediaRenderer {
       if let asset = item.asset {
         // The catalog checks an original once. Its next copies come from the first one.
         let original =
-          try originals[asset] ?? Resources.asset(named: asset, field: item.id + ".asset")
+          try originals[asset] ?? catalog.asset(named: asset, field: item.id + ".asset")
         try FileManager.default.copyItem(at: original, to: url)
         originals[asset] = url
       } else {

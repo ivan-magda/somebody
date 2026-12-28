@@ -11,6 +11,7 @@ struct MediaCollection {
   private(set) var estimatedBytes = 0
 
   private var videoCount = 0
+  private var catalog = Resources.Catalog()
   private var assetSizes: [String: Int] = [:]
 
   mutating func add(_ media: Media, field: String) throws {
@@ -41,7 +42,7 @@ struct MediaCollection {
       return knownSize
     }
 
-    let url = try Resources.asset(named: asset, field: field + ".asset")
+    let url = try catalog.asset(named: asset, field: field + ".asset")
     let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
     assetSizes[asset] = size
     return size

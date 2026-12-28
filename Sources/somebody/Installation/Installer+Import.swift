@@ -143,19 +143,13 @@ extension Installer {
     announceBoot(of: device)
     try await simulator.boot(device)
 
-    if installation.initialized {
-      // An earlier CLI may have died with its helper still writing.
-      // Verify ownership before stopping or updating the app.
-      try await checkOwnership(of: installation, on: simulator)
-      await simulator.stopHelper(on: device)
-    }
-    try await simulator.installHelper(on: device)
+    let handoff = try await prepareHandoff(for: installation, on: simulator)
 
-    // Reinstallation can move the data container. Always resolve it again.
-    let handoff = Handoff(documents: try await simulator.documents(on: device), run: UUID())
     if !installation.initialized {
       try writeEmptyReceipt(for: installation, to: handoff.receipt)
     }
+
+    // A surviving helper could have updated the receipt before it stopped.
     let receipt = try JSON.read(Receipt.self, at: handoff.receipt).checked(installation.binding)
     if !installation.initialized {
       try markInitialized(installation)
@@ -165,6 +159,30 @@ extension Installer {
       await simulator.grantInitialAccess(input.plan.stores, on: device)
     }
     return (handoff, receipt)
+  }
+
+  private func prepareHandoff(
+    for installation: Installation,
+    on simulator: Simulator
+  ) async throws -> Handoff {
+    let device = installation.device
+    if installation.initialized {
+      // Verify ownership before stopping or updating a surviving helper.
+      let handoff = try await verifiedHandoff(for: installation, on: simulator)
+      await simulator.stopHelper(on: device)
+
+      // Termination is best effort. Reinstall if the old helper still holds its lock.
+      if !FileLock.isHeld(at: handoff.lock),
+        await simulator.hasCurrentHelper(on: device, documents: handoff.documents)
+      {
+        return handoff
+      }
+    }
+
+    // Reinstallation can move the data container. Always resolve it again.
+    try await simulator.installHelper(on: device)
+    let documents = try await simulator.documents(on: device)
+    return Handoff(documents: documents, run: UUID())
   }
 
   private func announceBoot(of device: Device) {
@@ -191,14 +209,15 @@ extension Installer {
     try registry.save(initializedInstallation, new: mode == .copy)
   }
 
-  private func checkOwnership(
-    of installation: Installation,
+  private func verifiedHandoff(
+    for installation: Installation,
     on simulator: Simulator
-  ) async throws {
+  ) async throws -> Handoff {
     do {
       let documents = try await simulator.documents(on: installation.device)
-      let receipt = Handoff(documents: documents, run: UUID()).receipt
-      _ = try JSON.read(Receipt.self, at: receipt).checked(installation.binding)
+      let handoff = Handoff(documents: documents, run: UUID())
+      _ = try JSON.read(Receipt.self, at: handoff.receipt).checked(installation.binding)
+      return handoff
     } catch {
       throw Problem(
         "Cannot verify this iPhone’s receipt. No records were added. Use --new. "

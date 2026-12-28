@@ -57,6 +57,7 @@ extension PermissionAssistant {
         "-parallel-testing-enabled", "NO",
         "-resultBundlePath", results.path,
       ],
+      captureOutput: false,
       timeout: timeout
     )
     // The monitoring group is cancelled when verification finishes. Let

@@ -2,7 +2,7 @@ import Foundation
 
 extension Planner {
   func checkID(_ id: String, _ field: String) throws {
-    guard id.wholeMatch(of: /[a-z][a-z0-9-]{0,47}/) != nil else {
+    guard id.wholeMatch(of: idPattern) != nil else {
       throw Problem(field, "use 1–48 lowercase letters, digits or hyphens starting with a letter")
     }
   }
@@ -10,11 +10,7 @@ extension Planner {
   func checkText(_ text: String?, _ field: String, limit: Int = 200) throws {
     guard let text else { return }
 
-    let isBlank = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    let hasControlCharacters = text.unicodeScalars.contains {
-      $0.properties.generalCategory == .control
-    }
-    guard !isBlank, !hasControlCharacters, text.unicodeScalars.count <= limit else {
+    guard isPrintable(text, limit: limit) else {
       throw Problem(field, "expected 1–\(limit) printable characters")
     }
   }
@@ -44,5 +40,23 @@ extension Planner {
     default:
       throw Problem(field, "provide both latitude (−90…90) and longitude (−180…180), or neither")
     }
+  }
+}
+
+// MARK: - Text
+
+extension Planner {
+  private func isPrintable(_ text: String, limit: Int) -> Bool {
+    // Printable ASCII has one byte per scalar and only one whitespace character.
+    let bytes = text.utf8
+    if bytes.allSatisfy({ (0x20...0x7E).contains($0) }) {
+      return bytes.count <= limit && bytes.contains { $0 != UInt8(ascii: " ") }
+    }
+
+    let isBlank = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    let hasControlCharacters = text.unicodeScalars.contains {
+      $0.properties.generalCategory == .control
+    }
+    return !isBlank && !hasControlCharacters && text.unicodeScalars.count <= limit
   }
 }

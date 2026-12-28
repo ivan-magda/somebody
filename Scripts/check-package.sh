@@ -11,6 +11,7 @@ installer="$work/Somebody/install.sh"
 
 "$installer" >/dev/null
 test -L "$command"
+codesign --verify --strict "$root/somebody"
 test -x "$root/SomebodyHelper.app/SomebodyHelper"
 codesign --verify --deep --strict "$root/SomebodyHelper.app"
 test -s "$root/SimulatorAccess/PhotoAccess.xctestrun"

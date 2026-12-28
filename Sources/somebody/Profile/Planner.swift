@@ -7,6 +7,7 @@ struct Planner {
 
   let profile: Profile
   let clock: ProfileClock
+  let idPattern = /[a-z][a-z0-9-]{0,47}/
 
   private var registeredIDs: Set<String> = []
 

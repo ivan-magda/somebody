@@ -71,3 +71,61 @@ extension SimulatorTests {
     #expect(explicit)
   }
 }
+
+extension SimulatorTests {
+  @Test func helperReuseRequiresMatchingContentsAndContainer() throws {
+    // given
+    let root = temporaryURL()
+    let files = FileManager.default
+    defer { try? files.removeItem(at: root) }
+
+    let original = root.appendingPathComponent("Original.app")
+    let installed = root.appendingPathComponent("Installed.app")
+    let documents = root.appendingPathComponent("Documents")
+    try files.createDirectory(at: original, withIntermediateDirectories: true)
+
+    let executable = original.appendingPathComponent("Helper")
+    try Data("executable".utf8).write(to: executable)
+    try files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: executable.path)
+    let info = "{ CFBundleExecutable = Helper; CFBundleIdentifier = test; }"
+    try Data(info.utf8).write(to: original.appendingPathComponent("Info.plist"))
+    try files.copyItem(at: original, to: installed)
+
+    let simulator = Simulator(
+      helper: original,
+      bundleID: "test",
+      developer: root,
+      runtimes: [],
+      initialInventory: Data()
+    )
+    let listing = Data(
+      """
+      {
+        CFBundleIdentifier = test;
+        Path = "\(installed.path)";
+        DataContainer = "\(root.absoluteString)";
+      }
+      """.utf8
+    )
+
+    // when
+    let identical = simulator.matchesHelper(in: listing, documents: documents)
+    let moved = simulator.matchesHelper(in: listing, documents: temporaryURL())
+    let unknown = simulator.matchesHelper(in: Data(), documents: documents)
+
+    let binary = installed.appendingPathComponent("Helper")
+    try files.setAttributes([.posixPermissions: 0o644], ofItemAtPath: binary.path)
+    let unlaunchable = simulator.matchesHelper(in: listing, documents: documents)
+
+    try files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: binary.path)
+    try Data("Executable".utf8).write(to: binary)
+    let changed = simulator.matchesHelper(in: listing, documents: documents)
+
+    // then
+    #expect(identical)
+    #expect(!moved)
+    #expect(!unknown)
+    #expect(!unlaunchable)
+    #expect(!changed)
+  }
+}

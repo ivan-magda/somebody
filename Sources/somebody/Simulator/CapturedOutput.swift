@@ -1,42 +1,32 @@
+import Darwin
 import Foundation
 
-/// The output of a running process, kept in temporary files.
-///
-/// Files keep a verbose bootstatus or a large device inventory
-/// from blocking on the capacity of a pipe.
+/// A tool can write more than a pipe holds, or leave a descendant with the
+/// stream open. Use a private file that disappears when its handles close.
 struct CapturedOutput {
-  let standardOutput: FileHandle
-  let standardError: FileHandle
-
-  private let folder: URL
+  let writer: FileHandle
+  private let reader: FileHandle
 
   init() throws {
-    folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    try FileManager.default.createDirectory(
-      at: folder,
-      withIntermediateDirectories: false,
-      attributes: [.posixPermissions: 0o700]
-    )
-    do {
-      standardOutput = try Self.makeFile(named: "stdout", in: folder)
-      standardError = try Self.makeFile(named: "stderr", in: folder)
-    } catch {
-      try? FileManager.default.removeItem(at: folder)
-      throw error
+    let files = FileManager.default
+    let url = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let descriptor = open(url.path, O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC, 0o600)
+    guard descriptor >= 0 else {
+      throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
     }
+
+    writer = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+    defer { try? files.removeItem(at: url) }
+    reader = try FileHandle(forReadingFrom: url)
   }
 
-  func remove() {
-    try? standardOutput.close()
-    try? standardError.close()
-    try? FileManager.default.removeItem(at: folder)
-  }
+  /// Snapshot the bytes already written without moving the writer's offset.
+  func text() throws -> String {
+    let length = try reader.seekToEnd()
+    try reader.seek(toOffset: 0)
+    let data = try reader.read(upToCount: Int(length)) ?? Data()
 
-  /// Return everything written so far, without the surrounding whitespace.
-  static func text(of file: FileHandle) throws -> String {
-    try file.seek(toOffset: 0)
-    let data = try file.readToEnd() ?? Data()
-    let text = String(validating: data, as: UTF8.self) ?? repairedText(data)
+    let text = String(validating: data, as: UTF8.self) ?? data.withUnsafeBytes(Self.repairedText)
     return text.trimmingCharacters(in: .whitespacesAndNewlines)
   }
 }
@@ -45,10 +35,12 @@ struct CapturedOutput {
 
 extension CapturedOutput {
   /// A malformed byte in a tool's diagnostic must not hide the rest of the message.
-  private static func repairedText(_ data: Data) -> String {
+  private static func repairedText(_ data: UnsafeRawBufferPointer) -> String {
     var bytes = data.makeIterator()
     var decoder = UTF8()
     var text = ""
+    text.reserveCapacity(data.count)
+
     while true {
       switch decoder.decode(&bytes) {
       case .scalarValue(let scalar):
@@ -59,15 +51,5 @@ extension CapturedOutput {
         return text
       }
     }
-  }
-}
-
-// MARK: - Temporary files
-
-extension CapturedOutput {
-  private static func makeFile(named name: String, in folder: URL) throws -> FileHandle {
-    let url = folder.appendingPathComponent(name)
-    try Data().write(to: url)
-    return try FileHandle(forUpdating: url)
   }
 }

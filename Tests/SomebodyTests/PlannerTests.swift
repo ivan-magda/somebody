@@ -266,6 +266,28 @@ extension PlannerTests {
     #expect(throws: Problem.self) { try Planner.expand(input) }
   }
 
+  @Test(arguments: [
+    ("  ", false),
+    (" ~", true),
+    ("x\u{7f}", false),
+    ("A\tB", false),
+    ("\u{a0}", false),
+    ("Павел", true),
+    (String(repeating: "x", count: 200), true),
+    (String(repeating: "x", count: 201), false),
+  ])
+  func contactTextLimits(name: String, isValid: Bool) {
+    // given
+    var input = profile
+    input.contacts = [Person(id: "a", givenName: name)]
+
+    // when
+    let plan = try? Planner.expand(input)
+
+    // then
+    #expect((plan != nil) == isValid)
+  }
+
   @Test func sizeLimitsCountUnicodeScalarsAsInTheSchema() {
     // given
     var input = profile

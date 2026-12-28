@@ -101,7 +101,8 @@ extension CLI {
 
 extension CLI {
   private static func printJSON(_ value: some Encodable) throws {
-    let data = try JSON.encode(value) + Data("\n".utf8)
+    var data = try JSON.encode(value)
+    data.append(contentsOf: "\n".utf8)
     FileHandle.standardOutput.write(data)
   }
 
