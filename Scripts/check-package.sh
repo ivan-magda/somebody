@@ -23,6 +23,13 @@ test -s "$root/skills/somebody/SKILL.md"
 test -s "$root/skills/somebody/references/profile.schema.json"
 test ! -e "$work/Somebody/docs"
 test ! -e "$work/Somebody/.agents"
+
+# Xcode can embed absolute paths in the UI test runner and its debug symbols.
+if LC_ALL=C grep -ralF -e "$PWD/" -e "$HOME/" -e "/var/folders/" "$work/Somebody/SimulatorAccess"; then
+    echo "SimulatorAccess contains local build paths" >&2
+    exit 1
+fi
+
 readme="$work/Somebody/README.md"
 cmp "$(dirname "$0")/../README.md" "$readme"
 sed -n 's/.*<img src="\([^"]*\)".*/\1/p' "$readme" > "$work/images"
