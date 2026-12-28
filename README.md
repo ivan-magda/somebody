@@ -110,3 +110,9 @@ The default prefix is `~/.local`. To uninstall, remove only the `somebody` links
 ## Develop
 
 `make check` runs the strict linters (`brew install swiftlint`) and `make test`, which runs Swift Testing and builds the helper. `make format` applies the code style. `make package` creates `.build/somebody-macos-arm64.tar.gz`, checks the unpacked installation and prints its SHA-256.
+
+## License
+
+The [MIT License](LICENSE) covers Somebody’s code, documentation, and original fictional content in the Vanya profile.
+
+The bundled photographs and videos retain their original terms under CC0 1.0 or CC BY-SA 3.0. Before publishing screenshots or recordings that include them, check the [media credits](Assets/CREDITS.md) for each file’s author, source, license, and modifications.

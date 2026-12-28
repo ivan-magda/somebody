@@ -8,8 +8,11 @@ export PREFIX="$work/Test Install"
 root="$PREFIX/libexec/somebody"
 command="$PREFIX/bin/somebody"
 installer="$work/Somebody/install.sh"
+license="$work/Somebody/LICENSE"
+cmp "$(dirname "$0")/../LICENSE" "$license"
 
 "$installer" >/dev/null
+cmp "$license" "$root/LICENSE"
 test -L "$command"
 codesign --verify --strict "$root/somebody"
 test -x "$root/SomebodyHelper.app/SomebodyHelper"
@@ -36,6 +39,7 @@ done < "$work/assets"
 cd "$work"
 export DEVELOPER_DIR="$work/no-xcode"
 "$installer" >/dev/null
+cmp "$license" "$root/LICENSE"
 for kind in dataset persona; do
     "$command" validate "$root/skills/somebody/references/$kind.json" --json > "$kind.json"
     test "$(plutil -extract status raw "$kind.json")" = valid
