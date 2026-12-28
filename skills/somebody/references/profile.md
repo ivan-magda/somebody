@@ -12,6 +12,7 @@ Use one UTF-8 JSON object. `somebody validate` checks the schema, real calendar 
 ```
 
 - Keep all header fields above. `name` optionally labels the device (up to 48 characters). `locale` takes a two-letter language, optionally with region (e.g. `fr_CA`). `seed` is an integer 0–2147483647.
+- Use a named IANA region that both systems recognize, such as `Asia/Kolkata` or `America/New_York`. `UTC` and `GMT` also work. Avoid abbreviations such as `PST` and numeric offsets such as `GMT+05:30`.
 - For `"kind": "persona"` add a short `owner` string and `historyMonths` (1–36, default 12). **Write the actual history** in the arrays below. Only explicit records and rules produce data. Omit both fields for datasets.
 - Every record and rule needs a unique `id` like `market-stall`, lowercase ASCII letter first, then lowercase letters, digits or hyphens, up to 48 characters. Use IDs in references. Put names in visible titles or notes as iOS does not turn these links into invitations.
 - Calendar dates use `YYYY-MM-DD`. Times use `YYYY-MM-DDTHH:mm` with optional `:ss`, no offset. Use years 1900–2099 and unambiguous local times in the chosen IANA zone. A `place` is an object with a required `name` and optional numeric `latitude` and `longitude` together. Omit coordinates for missing GPS. Zero is a coordinate.

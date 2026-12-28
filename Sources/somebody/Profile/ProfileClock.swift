@@ -5,9 +5,12 @@ struct ProfileClock {
     let calendar: Calendar
 
     init(_ timeZone: String) throws {
-        guard timeZone == "UTC" || TimeZone.knownTimeZoneIdentifiers.contains(timeZone),
+        // Foundation resolves names such as Asia/Kolkata that its suggested
+        // identifiers omit. The initializer alone also accepts PST and GMT+5.
+        let region = timeZone.wholeMatch(of: /[A-Za-z][A-Za-z0-9_+-]*(?:\/[A-Za-z0-9_+-]+)+/) != nil
+        guard timeZone == "UTC" || timeZone == "GMT" || (region && !timeZone.hasPrefix("SystemV/")),
               let zone = TimeZone(identifier: timeZone) else {
-            throw Problem("timeZone", "expected an IANA time zone such as Asia/Tokyo or UTC")
+            throw Problem("timeZone", "expected a supported IANA region such as Asia/Tokyo, UTC or GMT")
         }
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = Locale(identifier: "en_US_POSIX")

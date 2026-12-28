@@ -12,7 +12,7 @@
     "id": {"$ref": "#/$defs/id"},
     "name": {"$ref": "#/$defs/text", "maxLength": 48},
     "locale": {"type": "string", "pattern": "^[a-z]{2}([_-][A-Z]{2})?$"},
-    "timeZone": {"$ref": "#/$defs/text", "description": "IANA time zone or UTC"},
+    "timeZone": {"$ref": "#/$defs/text", "description": "Supported IANA region such as Asia/Kolkata, UTC or GMT"},
     "anchor": {"$ref": "#/$defs/day"},
     "seed": {"type": "integer", "minimum": 0, "maximum": 2147483647},
     "owner": {"$ref": "#/$defs/text"},

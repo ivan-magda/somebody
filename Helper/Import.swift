@@ -14,6 +14,9 @@ struct Import {
         let request = try JSON.read(Request.self, at: handoff.request)
         let device = ProcessInfo.processInfo.environment["SIMULATOR_UDID"].flatMap(UUID.init(uuidString:))
         guard device == request.binding.udid else { throw Problem("Unexpected Simulator UDID") }
+        guard TimeZone(identifier: request.plan.timeZone) != nil else {
+            throw Problem("timeZone", "Unknown on this iPhone: \(request.plan.timeZone)")
+        }
         let receipt = try JSON.read(Receipt.self, at: handoff.receipt).checked(request.binding)
         self.handoff = handoff
         self.plan = request.plan

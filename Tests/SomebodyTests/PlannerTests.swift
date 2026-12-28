@@ -132,6 +132,38 @@ struct PlannerTests {
 }
 
 extension PlannerTests {
+    @Test func indiaZonePreservesHalfHourAndCivilDay() throws {
+        let input = Profile(
+            kind: .dataset, id: "kolkata", locale: "en_IN", timeZone: "Asia/Kolkata",
+            anchor: "2026-09-20", seed: 42,
+            events: [EventSpec(id: "train", title: "Train", start: "2026-09-20T00:10", minutes: 30)],
+            reminders: [
+                ReminderSpec(id: "pack", title: "Pack", due: "2026-09-19T23:05"),
+                ReminderSpec(id: "check", title: "Check the date", due: "2026-09-20")
+            ]
+        )
+        let plan = try Planner.expand(input)
+        let utc = try ProfileClock("UTC")
+        let local = try ProfileClock(plan.timeZone)
+        #expect(plan.timeZone == "Asia/Kolkata")
+        #expect(utc.local(plan.events[0].start) == "2026-09-19T18:40:00")
+        #expect(utc.local(try #require(plan.reminders[0].due)) == "2026-09-19T17:35:00")
+        #expect(plan.reminders[1].dateOnly)
+        #expect(local.day(try #require(plan.reminders[1].due)) == "2026-09-20")
+    }
+
+    @Test(arguments: ["GMT", "UTC", "Asia/Calcutta", "Etc/UTC", "America/Argentina/Buenos_Aires"])
+    func namedZonesResolve(_ value: String) throws {
+        _ = try ProfileClock(value)
+    }
+
+    @Test(arguments: [
+        "PST", "GMT+05:30", "UTC-4", "SystemV/PST8PDT", "/etc/localtime", "../Asia/Tokyo", "Asia/Somewhere"
+    ])
+    func rejectAmbiguousOrUnknownZones(_ value: String) {
+        #expect(throws: Problem.self) { try ProfileClock(value) }
+    }
+
     @Test func midnightTransitionPreservesCalendarDays() throws {
         let input = Profile(
             kind: .dataset, id: "santiago", locale: "es", timeZone: "America/Santiago",
