@@ -39,7 +39,9 @@ For a file-only request, give the validated path and expected results, then stop
 somebody install "$profile" --json
 ```
 
-Only exit 0 with `ready` confirms installation. If the process ends without a final report, the outcome is unknown. Use the CLI's verified counts for this profile. Even a new iPhone can contain stock photos and contacts. Never inspect Simulator databases or private data directories, or remove existing records to change library totals.
+Only exit 0 with `ready` confirms installation. Use the CLI's verified counts for this profile. Even a new iPhone can contain stock photos and contacts. Never inspect Simulator databases or private data directories, or remove existing records to change library totals.
+
+If the process ended without a final report, the outcome is unknown. Once the process has stopped, recheck a primary installation by running the same install without flags other than `--json`. An interrupted `--new` copy cannot be resumed. Ask before creating another. If the user cancelled, stop.
 
 Report the status, profile path, device name and UDID if created, verified constraints, assumptions and any time-zone warning. Distinguish generated test media from real footage. For a persona, suggest where to see a linked episode. The user's app requests its own access. Finish with the profile and the result. Only add a separate preview or other deliverables when requested.
 

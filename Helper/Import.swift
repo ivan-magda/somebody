@@ -69,17 +69,23 @@ struct Import {
             let hint = store == .photos ? " A new iPhone may take several minutes to show this prompt." : ""
             try await publish("Allow full \(key) access in the Simulator to write and verify your records." + hint)
         }
+        let denial: String?
         do {
             try await Access.require(store)
+            denial = nil
         } catch {
+            denial = error.localizedDescription
+        }
+        // A late refusal must not advance to a different, preauthorized store.
+        try handoff.requireActive(before: deadline, store: store)
+        if let denial {
             result.status = .denied
-            result.errors.append(error.localizedDescription)
+            result.errors.append(denial)
             snapshot.stores[key] = result
-            try await publish("\(key): \(error.localizedDescription)")
+            try await publish("\(key): \(denial)")
             return
         }
 
-        try handoff.requireActive(before: deadline, store: store)
         if receipt.saved[key] == nil {
             guard try await create(store, result: &result) else { return }
         }
