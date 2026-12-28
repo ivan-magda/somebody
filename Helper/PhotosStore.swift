@@ -59,19 +59,27 @@ enum PhotosStore {
                 differences[id] = ["media type changed"]
                 continue
             }
-            if asset.hasAdjustments { differences[id, default: []].append("content edited") }
-            if asset.pixelWidth == 0 || asset.pixelHeight == 0 {
-                differences[id, default: []].append("invalid dimensions")
-            }
-            if asset.creationDate != item.capturedAt { differences[id, default: []].append("capturedAt changed") }
-            if asset.isFavorite != item.favorite { differences[id, default: []].append("favorite changed") }
-            if !matches(asset.location, item.place) { differences[id, default: []].append("location changed") }
+            var issues = changes(to: asset, from: item)
             if item.isVideo {
-                do { try await decode(asset) }
-                catch { differences[id, default: []].append("video playback: \(error.localizedDescription)") }
+                do {
+                    try await decode(asset)
+                } catch {
+                    issues.append("video playback: \(error.localizedDescription)")
+                }
             }
+            if !issues.isEmpty { differences[id] = issues }
         }
         return differences
+    }
+
+    private static func changes(to asset: PHAsset, from item: Media) -> [String] {
+        var issues: [String] = []
+        if asset.hasAdjustments { issues.append("content edited") }
+        if asset.pixelWidth == 0 || asset.pixelHeight == 0 { issues.append("invalid dimensions") }
+        if asset.creationDate != item.capturedAt { issues.append("capturedAt changed") }
+        if asset.isFavorite != item.favorite { issues.append("favorite changed") }
+        if !matches(asset.location, item.place) { issues.append("location changed") }
+        return issues
     }
 
     private static func matches(_ location: CLLocation?, _ expected: Place?) -> Bool {

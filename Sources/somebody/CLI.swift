@@ -54,14 +54,15 @@ enum CLI {
                   modes.isEmpty || (modes.count == 1 && positional[0] == "install") else { throw Problem(help) }
             let source = positional[1]
             let url = URL(fileURLWithPath: source).standardizedFileURL
-            path = source == "vanya" ? nil : url.path
+            path = positional[0] == "install" && source == "vanya" ? nil : url.path
             switch positional[0] {
             case "validate":
-                let (profile, _) = try Profile.read(from: url)
-                let plan = try Planner.expand(profile)
-                let summary = try Summary(plan, profile: profile)
-                if json { try output(Validation(profilePath: url.path, summary: summary, plan: plan)) }
-                else { print("Valid · \(url.path)\n\(summary.overview)") }
+                let input = try Input(url)
+                if json {
+                    try output(Validation(profilePath: url.path, summary: input.summary, plan: input.plan))
+                } else {
+                    print("Valid · \(url.path)\n\(input.summary.overview)")
+                }
             case "install":
                 let mode: InstallMode = modes.first == "--new" ? .copy : (modes.isEmpty ? .primary : .recreate)
                 let registry = try Registry(home: Registry.home)
@@ -74,7 +75,9 @@ enum CLI {
             default: throw Problem(help)
             }
         } catch {
-            let failure = Failure(profilePath: path, errors: [error.localizedDescription], nextStep: "Check the input and retry.")
+            let failure = Failure(
+                profilePath: path, errors: [error.localizedDescription], nextStep: "Check the input and retry."
+            )
             if json { try? output(failure) } else { progress(error.localizedDescription) }
             exit(1)
         }

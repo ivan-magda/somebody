@@ -28,36 +28,13 @@ enum EventKitStore {
         var items: [String: EKCalendarItem] = [:]
         if type == .event {
             for spec in plan.events {
-                let event = EKEvent(eventStore: database)
-                event.calendar = container
-                event.title = spec.title
-                event.notes = spec.notes
-                event.timeZone = clock.timeZone
-                event.startDate = spec.start
-                event.endDate = spec.end
-                if let place = spec.place {
-                    let location = EKStructuredLocation(title: place.name)
-                    if let latitude = place.latitude, let longitude = place.longitude {
-                        location.geoLocation = CLLocation(latitude: latitude, longitude: longitude)
-                    }
-                    event.structuredLocation = location
-                }
+                let event = makeEvent(for: spec, in: database, calendar: container, zone: clock.timeZone)
                 try database.save(event, span: .thisEvent, commit: false)
                 items[spec.id] = event
             }
         } else {
             for spec in plan.reminders {
-                let task = EKReminder(eventStore: database)
-                task.calendar = container
-                task.title = spec.title
-                task.notes = spec.notes
-                if let due = dueComponents(for: spec, in: clock) {
-                    // On iOS a due date requires a start date as well.
-                    task.startDateComponents = due
-                    task.dueDateComponents = due
-                }
-                // Assigning isCompleted would set the completion date to now.
-                task.completionDate = spec.completedAt
+                let task = makeReminder(for: spec, in: database, calendar: container, clock: clock)
                 try database.save(task, commit: false)
                 items[spec.id] = task
             }
@@ -69,6 +46,43 @@ enum EventKitStore {
         try beforeCommit(receipt())
         try database.commit()
         return receipt()
+    }
+
+    private static func makeEvent(
+        for spec: Appointment, in database: EKEventStore, calendar: EKCalendar, zone: TimeZone
+    ) -> EKEvent {
+        let event = EKEvent(eventStore: database)
+        event.calendar = calendar
+        event.title = spec.title
+        event.notes = spec.notes
+        event.timeZone = zone
+        event.startDate = spec.start
+        event.endDate = spec.end
+        if let place = spec.place {
+            let location = EKStructuredLocation(title: place.name)
+            if let latitude = place.latitude, let longitude = place.longitude {
+                location.geoLocation = CLLocation(latitude: latitude, longitude: longitude)
+            }
+            event.structuredLocation = location
+        }
+        return event
+    }
+
+    private static func makeReminder(
+        for spec: Reminder, in database: EKEventStore, calendar: EKCalendar, clock: Calendar
+    ) -> EKReminder {
+        let task = EKReminder(eventStore: database)
+        task.calendar = calendar
+        task.title = spec.title
+        task.notes = spec.notes
+        if let due = dueComponents(for: spec, in: clock) {
+            // On iOS a due date requires a start date as well.
+            task.startDateComponents = due
+            task.dueDateComponents = due
+        }
+        // Assigning isCompleted would set the completion date to now.
+        task.completionDate = spec.completedAt
+        return task
     }
 
     static func verify(_ store: Store, plan: Plan, saved: Saved) throws -> [String: [String]] {
@@ -103,33 +117,45 @@ enum EventKitStore {
             for spec in plan.events {
                 let id = spec.id
                 guard let event: EKEvent = read(id, title: spec.title, notes: spec.notes) else { continue }
-                if event.isAllDay { changed(id, "all-day status") }
-                if event.startDate != spec.start { changed(id, "start") }
-                if event.endDate != spec.end { changed(id, "end") }
-                if event.timeZone != clock.timeZone { changed(id, "timeZone") }
-                if event.location != spec.place?.name { changed(id, "place") }
-                let coordinate = event.structuredLocation?.geoLocation?.coordinate
-                if coordinate?.latitude != spec.place?.latitude || coordinate?.longitude != spec.place?.longitude {
-                    changed(id, "coordinates")
-                }
+                for field in changes(to: event, from: spec, zone: clock.timeZone) { changed(id, field) }
             }
         case .reminders:
-            let fields: [Calendar.Component] = [.year, .month, .day, .hour, .minute, .second]
             for spec in plan.reminders {
                 let id = spec.id
                 guard let task: EKReminder = read(id, title: spec.title, notes: spec.notes) else { continue }
-                let expected = dueComponents(for: spec, in: clock)
-                let actual = task.dueDateComponents
-                if fields.contains(where: { actual?.value(for: $0) != expected?.value(for: $0) }) {
-                    changed(id, "due")
-                }
-                if actual?.timeZone != expected?.timeZone { changed(id, "timeZone") }
-                if task.isCompleted != (spec.completedAt != nil) { changed(id, "completion") }
-                if task.completionDate != spec.completedAt { changed(id, "completedAt") }
+                for field in changes(to: task, from: spec, clock: clock) { changed(id, field) }
             }
         default: throw Problem("Expected calendar or reminders")
         }
         return differences
+    }
+
+    private static func changes(to event: EKEvent, from spec: Appointment, zone: TimeZone) -> [String] {
+        var fields: [String] = []
+        if event.isAllDay { fields.append("all-day status") }
+        if event.startDate != spec.start { fields.append("start") }
+        if event.endDate != spec.end { fields.append("end") }
+        if event.timeZone != zone { fields.append("timeZone") }
+        if event.location != spec.place?.name { fields.append("place") }
+        let coordinate = event.structuredLocation?.geoLocation?.coordinate
+        if coordinate?.latitude != spec.place?.latitude || coordinate?.longitude != spec.place?.longitude {
+            fields.append("coordinates")
+        }
+        return fields
+    }
+
+    private static func changes(to task: EKReminder, from spec: Reminder, clock: Calendar) -> [String] {
+        var fields: [String] = []
+        let components: [Calendar.Component] = [.year, .month, .day, .hour, .minute, .second]
+        let expected = dueComponents(for: spec, in: clock)
+        let actual = task.dueDateComponents
+        if components.contains(where: { actual?.value(for: $0) != expected?.value(for: $0) }) {
+            fields.append("due")
+        }
+        if actual?.timeZone != expected?.timeZone { fields.append("timeZone") }
+        if task.isCompleted != (spec.completedAt != nil) { fields.append("completion") }
+        if task.completionDate != spec.completedAt { fields.append("completedAt") }
+        return fields
     }
 
     private static func calendar(for plan: Plan) throws -> Calendar {

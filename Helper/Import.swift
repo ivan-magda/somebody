@@ -40,7 +40,9 @@ struct Import {
             // transaction can prevent starting another requested store.
             if let pending = receipt.pending.sorted().first {
                 snapshot.stores[store.rawValue]?.status = .blocked
-                snapshot.stores[store.rawValue]?.errors = ["Not started because the previous \(pending) write is unconfirmed."]
+                snapshot.stores[store.rawValue]?.errors = [
+                    "Not started because the previous \(pending) write is unconfirmed."
+                ]
                 continue
             }
             try await process(store)
@@ -104,7 +106,7 @@ struct Import {
         result.status = .writing
         result.attempted = true
         snapshot.stores[key] = result
-        try await publish("Writing \(result.expected) \(key) records")
+        try await publish("Writing \(key) · \(result.expected) planned")
         do {
             let saved = try await write(store)
             receipt.saved[key] = saved
