@@ -1,89 +1,102 @@
 import Foundation
 
 struct Installation: Codable {
-    let binding: Binding
-    var device: Device
-    var initialized = false
+  let binding: InstallationBinding
+  var device: Device
+  var initialized = false
 }
 
-struct Input {
-    let url: URL
-    let digest: String
-    let plan: Plan
-    let summary: Summary
-
-    init(_ url: URL) throws {
-        let (profile, data) = try Profile.read(from: url)
-        self.url = url
-        digest = Resources.digest(data)
-        plan = try Planner.expand(profile)
-        summary = try Summary(plan, profile: profile)
-    }
-}
-
+/// Remembers on the Mac which iPhone belongs to which profile.
+///
 /// Host identity is content-based. Apple IDs remain in the helper's container.
 /// Independent copies never change either the primary or Vanya's dated profile.
 struct Registry {
-    private let folder: URL
-    private let files = FileManager.default
+  private let folder: URL
+  private let files = FileManager.default
 
-    init(home: URL) throws {
-        folder = home
-        try files.createDirectory(at: home, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+  static var home: URL {
+    if let path = ProcessInfo.processInfo.environment["SOMEBODY_HOME"], path.hasPrefix("/") {
+      return URL(filePath: path, directoryHint: .isDirectory)
+    }
+    return URL.applicationSupportDirectory.appendingPathComponent("Somebody")
+  }
+
+  init(home: URL) throws {
+    folder = home
+    try files.createDirectory(
+      at: home,
+      withIntermediateDirectories: true,
+      attributes: [.posixPermissions: 0o700]
+    )
+  }
+
+  func lock(_ digest: String) throws -> FileLock {
+    try FileLock(at: file("\(digest).lock"))
+  }
+
+  func primary(_ digest: String) throws -> Installation? {
+    let url = file("\(digest).json")
+    guard files.fileExists(atPath: url.path) else { return nil }
+
+    let installation = try JSON.read(Installation.self, at: url)
+    guard installation.binding.digest == digest,
+      installation.device.udid == installation.binding.udid
+    else {
+      throw Problem("Invalid installation binding. Use --new for a separate iPhone.")
+    }
+    return installation
+  }
+
+  func save(_ installation: Installation, new: Bool) throws {
+    let name = new ? "copy-\(installation.device.id)" : installation.binding.digest
+    try JSON.write(installation, to: file("\(name).json"))
+  }
+
+  private func file(_ name: String) -> URL {
+    folder.appendingPathComponent(name)
+  }
+}
+
+// MARK: - Vanya
+
+extension Registry {
+  /// Points to the profile that the primary Vanya was first installed from.
+  private struct PrimaryVanya: Codable {
+    let file: UUID
+    let digest: String
+  }
+
+  /// Keep the primary's dates forever. Only a copy gets a profile for today.
+  func vanya(new: Bool, now: Date) throws -> URL {
+    let lock = try FileLock(at: file("vanya.lock"))
+    defer { withExtendedLifetime(lock) {} }
+
+    let pointer = file("vanya-primary.json")
+    if !new && files.fileExists(atPath: pointer.path) {
+      return try savedVanya(JSON.read(PrimaryVanya.self, at: pointer))
     }
 
-    static var home: URL {
-        if let directory = ProcessInfo.processInfo.environment["SOMEBODY_HOME"], directory.hasPrefix("/") {
-            return URL(filePath: directory, directoryHint: .isDirectory)
-        }
-        return URL.applicationSupportDirectory.appendingPathComponent("Somebody")
-    }
+    let data = try JSON.encode(Vanya.profile(on: now), pretty: true)
+    let vanya = PrimaryVanya(file: UUID(), digest: Resources.digest(data))
+    let url = vanyaProfile(vanya.file)
+    try data.write(to: url, options: .withoutOverwriting)
+    if !new { try JSON.write(vanya, to: pointer) }
+    return url
+  }
 
-    func vanya(new: Bool, now: Date) throws -> URL {
-        struct Primary: Codable {
-            let file: UUID
-            let digest: String
-        }
-        let lock = try FileLock(at: folder.appendingPathComponent("vanya.lock"))
-        defer { withExtendedLifetime(lock) {} }
-        let pointer = folder.appendingPathComponent("vanya-primary.json")
-        func profileURL(_ id: UUID) -> URL {
-            folder.appendingPathComponent("vanya-\(id.uuidString).json")
-        }
-        if !new && files.fileExists(atPath: pointer.path) {
-            let previous = try JSON.read(Primary.self, at: pointer)
-            let file = profileURL(previous.file)
-            guard let input = try? Profile.read(from: file), Resources.digest(input.1) == previous.digest else {
-                throw Problem("The saved Vanya profile at \(file.path) is missing or changed. Use install vanya --new.")
-            }
-            return file
-        }
-
-        let profile = try Vanya.profile(on: now)
-        let data = try JSON.encode(profile, pretty: true)
-        let entry = Primary(file: UUID(), digest: Resources.digest(data))
-        let url = profileURL(entry.file)
-        try data.write(to: url, options: .withoutOverwriting)
-        if !new { try JSON.write(entry, to: pointer) }
-        return url
+  private func savedVanya(_ primary: PrimaryVanya) throws -> URL {
+    let url = vanyaProfile(primary.file)
+    guard let (_, data) = try? Profile.read(from: url),
+      Resources.digest(data) == primary.digest
+    else {
+      throw Problem(
+        "The saved Vanya profile at \(url.path) is missing or changed. Use install vanya --new."
+      )
     }
+    return url
+  }
 
-    func lock(_ digest: String) throws -> FileLock {
-        try FileLock(at: folder.appendingPathComponent("\(digest).lock"))
-    }
-
-    func primary(_ digest: String) throws -> Installation? {
-        let path = folder.appendingPathComponent("\(digest).json")
-        guard files.fileExists(atPath: path.path) else { return nil }
-        let record = try JSON.read(Installation.self, at: path)
-        guard record.binding.digest == digest, record.device.udid == record.binding.udid else {
-            throw Problem("Invalid installation binding. Use --new for a separate iPhone.")
-        }
-        return record
-    }
-
-    func save(_ installation: Installation, new: Bool) throws {
-        let name = new ? "copy-\(installation.device.id)" : installation.binding.digest
-        try JSON.write(installation, to: folder.appendingPathComponent("\(name).json"))
-    }
+  private func vanyaProfile(_ id: UUID) -> URL {
+    file("vanya-\(id.uuidString).json")
+  }
 }

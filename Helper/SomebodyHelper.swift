@@ -1,58 +1,67 @@
-#if !targetEnvironment(simulator)
-#error("Somebody only supports iOS Simulator.")
-#endif
-
 import SwiftUI
+
+#if !targetEnvironment(simulator)
+  #error("Somebody only supports iOS Simulator.")
+#endif
 
 @main
 struct SomebodyHelper: App {
-    @State private var snapshot: Snapshot?
-    @State private var name = ""
-    @State private var detail = ""
-    @State private var error: String?
-    @State private var started = false
+  @State private var snapshot: Snapshot?
+  @State private var name = ""
+  @State private var detail = ""
+  @State private var error: String?
+  @State private var hasStarted = false
 
-    var body: some Scene {
-        WindowGroup {
-            NavigationStack {
-                if let error {
-                    ContentUnavailableView(
-                        "Installation stopped", systemImage: "exclamationmark.triangle",
-                        description: Text(error)
-                    )
-                } else if let snapshot {
-                    ImportStatus(name: name, detail: detail, snapshot: snapshot)
-                } else if runID != nil {
-                    ProgressView("Starting Somebody")
-                } else {
-                    ContentUnavailableView(
-                        "Start on your Mac", systemImage: "macbook.and.iphone",
-                        description: Text("Run somebody install in Terminal with a profile to check this iPhone.")
-                    )
-                }
-            }
-            .task { await start() }
-        }
+  var body: some Scene {
+    WindowGroup {
+      NavigationStack {
+        content
+      }
+      .task { await start() }
     }
+  }
 
-    private var runID: UUID? {
-        CommandLine.arguments.last.flatMap(UUID.init(uuidString:))
+  @ViewBuilder private var content: some View {
+    if let error {
+      ContentUnavailableView(
+        "Installation stopped",
+        systemImage: "exclamationmark.triangle",
+        description: Text(error)
+      )
+    } else if let snapshot {
+      ImportStatus(name: name, detail: detail, snapshot: snapshot)
+    } else if runID != nil {
+      ProgressView("Starting Somebody")
+    } else {
+      ContentUnavailableView(
+        "Start on your Mac",
+        systemImage: "macbook.and.iphone",
+        description: Text("Run somebody install in Terminal with a profile to check this iPhone.")
+      )
     }
+  }
 
-    private func start() async {
-        guard !started, let runID else { return }
-        started = true
-        let handoff = Handoff(documents: .documentsDirectory, run: runID)
-        do {
-            let lock = try FileLock(at: handoff.lock)
-            defer { withExtendedLifetime(lock) {} }
-            var job = try Import(handoff: handoff) { snapshot = $0 }
-            name = job.plan.name
-            detail = "\(job.plan.anchor)  ·  \(job.plan.timeZone)"
-            try await job.run()
-        } catch {
-            self.error = error.localizedDescription
-            try? JSON.write(error.localizedDescription, to: handoff.folder.appendingPathComponent("error.json"))
-        }
+  /// The Mac passes the run's ID as the last launch argument.
+  private var runID: UUID? {
+    CommandLine.arguments.last.flatMap(UUID.init(uuidString:))
+  }
+
+  private func start() async {
+    guard !hasStarted, let runID else { return }
+    hasStarted = true
+
+    let handoff = Handoff(documents: .documentsDirectory, run: runID)
+    do {
+      let lock = try FileLock(at: handoff.lock)
+      defer { withExtendedLifetime(lock) {} }
+
+      var job = try Import(handoff: handoff) { snapshot = $0 }
+      name = job.plan.name
+      detail = "\(job.plan.anchor)  ·  \(job.plan.timeZone)"
+      try await job.run()
+    } catch {
+      self.error = error.localizedDescription
+      try? JSON.write(error.localizedDescription, to: handoff.failure)
     }
+  }
 }

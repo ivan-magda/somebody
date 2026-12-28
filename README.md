@@ -101,4 +101,4 @@ The default prefix is `~/.local`. To uninstall, remove only the `somebody` links
 
 ## Develop
 
-`make test` runs Swift Testing and builds the helper. `make package` creates `.build/somebody-macos-arm64.tar.gz`, checks the unpacked installation and prints its SHA-256.
+`make check` runs the strict linters (`brew install swiftlint`) and `make test`, which runs Swift Testing and builds the helper. `make format` applies the code style. `make package` creates `.build/somebody-macos-arm64.tar.gz`, checks the unpacked installation and prints its SHA-256.

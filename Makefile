@@ -1,8 +1,9 @@
 PREFIX ?= $(HOME)/.local
 override STAGE := .build/Somebody
+SOURCES := Package.swift Sources Tests Helper
 ARCHIVE := .build/somebody-macos-arm64.tar.gz
 
-.PHONY: all build test install package
+.PHONY: all build check format lint test install package
 
 all: build
 
@@ -14,6 +15,15 @@ build:
 	./Scripts/build-helper.sh "$(STAGE)/SomebodyHelper.app"
 	cp -R Assets skills "$(STAGE)/"
 	cp Scripts/install.sh README.md "$(STAGE)/"
+
+check: lint test
+
+format:
+	swift format --in-place --recursive $(SOURCES)
+
+lint:
+	swift format lint --strict --recursive $(SOURCES)
+	swiftlint --strict --quiet
 
 test: build
 	swift test
