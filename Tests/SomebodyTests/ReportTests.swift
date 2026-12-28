@@ -75,3 +75,31 @@ struct ReportTests {
     #expect(!report.nextStep.contains("Settings"))
   }
 }
+
+extension ReportTests {
+  @Test func failedVanyaReplacementCanRetryTheSameCommand() throws {
+    // given
+    let home = temporaryURL()
+    defer { try? FileManager.default.removeItem(at: home) }
+    let registry = try Registry(home: home)
+    let file = try registry.profileForInstall(
+      .builtIn(.vanya),
+      mode: .primary,
+      now: instant("2026-09-20T12:00:00Z")
+    )
+    var report = try Report(Input(file))
+
+    // when
+    report.finish(since: .now, recovery: .primary, builtIn: .vanya)
+
+    // then
+    #expect(report.nextStep.hasSuffix("somebody install vanya"))
+
+    // when
+    report.finish(since: .now, recovery: .copy, builtIn: .vanya)
+
+    // then
+    #expect(report.nextStep.contains(file.url.path))
+    #expect(report.nextStep.hasSuffix(" --new"))
+  }
+}

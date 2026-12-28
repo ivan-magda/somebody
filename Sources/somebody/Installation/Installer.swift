@@ -4,6 +4,7 @@ import Foundation
 struct Installer {
   let registry: Registry
   let input: Input
+  let source: ProfileSource
   let mode: InstallMode
 
   let files = FileManager.default
@@ -39,10 +40,14 @@ struct Installer {
       report.errors.append(error.localizedDescription)
     }
 
-    report.finish(since: start, recovery: recovery)
+    report.finish(since: start, recovery: recovery, builtIn: source.builtIn)
     return report
   }
+}
 
+// MARK: - Console and Simulator window
+
+extension Installer {
   private var introduction: String {
     let recordCount = input.summary.counts.values.reduce(0, +)
     let records = "\(recordCount) \(recordCount == 1 ? "record" : "records")"

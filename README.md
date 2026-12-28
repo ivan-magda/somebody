@@ -77,7 +77,8 @@ somebody install "$profile" --new
 - Save the reported profile file in Git or send it to a colleague with the same version of Somebody. It contains the anchor day, time zone, seed, generator version and records or rules. It needs no chat history or extra files.
 - A normal repeat checks the original device by saved system identifiers. User changes and unrelated records stay in place. A different file content digest gets a separate iPhone.
 - `--new` always makes another copy and leaves the primary unchanged. `somebody install vanya --new` anchors a new story today in Vladivostok. Pass a saved Vanya JSON file with `--new` to reuse the earlier dates.
-- If the primary device was removed, the CLI reports the missing UDID. Use `--recreate` with the same file or `vanya` to replace a missing primary. This refuses to replace a device that still exists.
+- If you delete Vanya’s iPhone in Device Hub, run `somebody install vanya` again. Somebody creates a replacement using the saved dates. Changes made only on the deleted phone cannot be recovered. An unavailable iPhone is never replaced.
+- For a profile passed by file path, use `--recreate` to replace a deleted primary. This flag refuses to replace a device that still exists.
 
 ## Understand the result
 
@@ -98,7 +99,11 @@ With `--json`, progress goes to stderr and stdout contains one result. Photos ca
 
 ## Remove an installation
 
-Use **Xcode → Open Developer Tool → Device Hub**. Match the exact name and UDID in the report. Shut down that iPhone and remove it only if you no longer need anything stored there. Keep the profile to reproduce its contents. Removing the CLI does not remove devices.
+Run `somebody delete vanya` or `somebody delete ./profile.json`. Check the iPhone name and UDID before confirming. **This permanently deletes the entire primary iPhone, including any apps and data you added.** The profile file and separate `--new` copies stay intact. A later `somebody install vanya` uses the saved dates.
+
+The CLI may briefly boot a powered-off iPhone to verify its receipt. It refuses to delete a renamed, unavailable or unverified device. For separate copies or manual removal, use **Xcode → Open Developer Tool → Device Hub** and match the exact UDID.
+
+For scripts, `somebody delete vanya --yes --json` skips the prompt. It reports `deleted` or `absent` with exit 0, or `failed` with exit 1. Without a terminal, deletion requires `--yes`.
 
 The default prefix is `~/.local`. To uninstall, remove only the `somebody` links you created in your skills directories, `~/.local/bin/somebody` and the installed `~/.local/libexec/somebody` directory. Profiles prepared by an agent and the local bindings and Vanya files in `~/Library/Application Support/Somebody` are separate. Keep the bindings to recheck existing installations.
 

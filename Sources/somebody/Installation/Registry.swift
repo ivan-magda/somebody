@@ -9,7 +9,7 @@ struct Installation: Codable {
 /// Remembers on the Mac which iPhone belongs to which profile.
 ///
 /// Host identity is content-based. Apple IDs remain in the helper's container.
-/// Independent copies never change either the primary or Vanya's dated profile.
+/// Independent copies never change either the primary or the saved profile.
 struct Registry {
   private let folder: URL
   private let files = FileManager.default
@@ -52,53 +52,100 @@ struct Registry {
     try JSON.write(installation, to: file("\(name).json"))
   }
 
+  /// Called with the profile lock held after confirming absence in CoreSimulator.
+  func forgetPrimary(_ binding: InstallationBinding) throws {
+    guard try primary(binding.digest)?.binding == binding else {
+      throw Problem("The primary installation changed. Check the current device.")
+    }
+    try files.removeItem(at: file("\(binding.digest).json"))
+  }
+
   private func file(_ name: String) -> URL {
     folder.appendingPathComponent(name)
   }
 }
 
-// MARK: - Vanya
+// MARK: - Profile lookup
 
 extension Registry {
-  /// Points to the profile that the primary Vanya was first installed from.
-  private struct PrimaryVanya: Codable {
+  /// Lookup never creates a profile, even when no primary has been installed.
+  func existingProfile(for source: ProfileSource) throws -> ProfileFile? {
+    switch source {
+    case .file(let url):
+      return try ProfileFile(url)
+    case .builtIn(let profile):
+      return try savedProfile(profile)
+    }
+  }
+
+  func profileForInstall(
+    _ source: ProfileSource,
+    mode: InstallMode,
+    now: Date
+  ) throws -> ProfileFile {
+    switch source {
+    case .file(let url):
+      return try ProfileFile(url)
+    case .builtIn(let profile):
+      return try prepare(profile, mode: mode, now: now)
+    }
+  }
+}
+
+// MARK: - Built-in profiles
+
+extension Registry {
+  /// Keep these keys and filenames compatible with existing installations.
+  private struct PrimaryProfile: Codable {
     let file: UUID
     let digest: String
   }
 
-  /// Keep the primary's dates forever. Only a copy gets a profile for today.
-  func vanya(new: Bool, now: Date) throws -> URL {
-    let lock = try FileLock(at: file("vanya.lock"))
+  private func prepare(
+    _ profile: BuiltInProfile,
+    mode: InstallMode,
+    now: Date
+  ) throws -> ProfileFile {
+    let lock = try FileLock(at: file("\(profile.rawValue).lock"))
     defer { lock.unlock() }
 
-    let pointer = file("vanya-primary.json")
-    if !new && files.fileExists(atPath: pointer.path) {
-      return try savedVanya(JSON.read(PrimaryVanya.self, at: pointer))
+    if mode != .copy, let saved = try savedProfile(profile) {
+      return saved
     }
 
-    let data = try JSON.encode(Vanya.profile(on: now), pretty: true)
-    let vanya = PrimaryVanya(file: UUID(), digest: Resources.digest(data))
-    let url = vanyaProfile(vanya.file)
+    let data = try JSON.encode(profile.generate(on: now), pretty: true)
+    let primary = PrimaryProfile(file: UUID(), digest: Resources.digest(data))
+    let url = profileURL(profile, id: primary.file)
     try data.write(to: url, options: .withoutOverwriting)
-    if !new {
-      try JSON.write(vanya, to: pointer)
+
+    if mode != .copy {
+      try JSON.write(primary, to: pointer(for: profile))
     }
-    return url
+    return try ProfileFile(url)
   }
 
-  private func savedVanya(_ primary: PrimaryVanya) throws -> URL {
-    let url = vanyaProfile(primary.file)
-    guard let (_, data) = try? Profile.read(from: url),
-      Resources.digest(data) == primary.digest
-    else {
+  private func savedProfile(_ profile: BuiltInProfile) throws -> ProfileFile? {
+    let pointer = pointer(for: profile)
+    guard files.fileExists(atPath: pointer.path) else {
+      return nil
+    }
+
+    let primary = try JSON.read(PrimaryProfile.self, at: pointer)
+    let url = profileURL(profile, id: primary.file)
+    guard let saved = try? ProfileFile(url), saved.digest == primary.digest else {
       throw Problem(
-        "The saved Vanya profile at \(url.path) is missing or changed. Use install vanya --new."
+        "The saved profile at \(url.path) is missing or changed. Restore the original file. "
+          + "For a separate iPhone, run somebody install \(profile.rawValue) --new."
       )
     }
-    return url
+    return saved
   }
 
-  private func vanyaProfile(_ id: UUID) -> URL {
-    file("vanya-\(id.uuidString).json")
+  private func pointer(for profile: BuiltInProfile) -> URL {
+    file("\(profile.rawValue)-primary.json")
+  }
+
+  private func profileURL(_ profile: BuiltInProfile, id: UUID) -> URL {
+    file("\(profile.rawValue)-\(id.uuidString).json")
   }
 }

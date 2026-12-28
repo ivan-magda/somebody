@@ -4,15 +4,20 @@ import Foundation
 enum CLI {
   static let version = "1.0.0"
 
+  private static let names = BuiltInProfile.allCases.map(\.rawValue).joined(separator: "|")
   static let help = """
     Somebody \(version) — an iOS Simulator somebody has already lived in.
 
     somebody validate PROFILE.json [--json]
-    somebody install vanya|PROFILE.json [--new | --recreate] [--json]
+    somebody install \(names)|PROFILE.json [--new | --recreate] [--json]
+    somebody delete \(names)|PROFILE.json [--yes] [--json]
     somebody --version
 
     validate   Expand the profile locally without contacting Simulator.
     install    Open a dedicated iPhone and verify its records.
+               Built-in profiles automatically replace a deleted iPhone.
+    delete     Permanently delete the primary iPhone and all its data. Keep the profile and copies.
+    --yes      Confirm deletion without prompting. Required for delete --json.
     --new      Create a separate copy, keeping the primary iPhone intact.
     --recreate Replace a missing primary only after verifying its absence.
     --json     Write one JSON result to stdout and progress to stderr.
@@ -35,17 +40,28 @@ enum CLI {
     let json = arguments.contains("--json")
     var profilePath: String?
     do {
-      let command = try Command(arguments)
-      profilePath = command.isBundledVanya ? nil : command.file.path
+      switch try Command(arguments) {
+      case .validate(let file):
+        profilePath = file.path
+        try validate(file, json: json)
+      case .delete(let source, let skipConfirmation):
+        profilePath = source.fileURL?.path
+        let confirmation = DeletionConfirmation(skip: skipConfirmation, json: json)
+        try await delete(source, confirmation: confirmation, json: json)
+      case .install(let source, let mode):
+        profilePath = source.fileURL?.path
+        let registry = try Registry(home: Registry.home)
+        let file = try registry.profileForInstall(source, mode: mode, now: Date())
+        profilePath = file.url.path
 
-      switch command.name {
-      case "validate":
-        try validate(command.file, json: json)
-      case "install":
-        let outcome = try await install(command, json: json, profilePath: &profilePath)
+        let installer = try Installer(
+          registry: registry,
+          input: Input(file),
+          source: source,
+          mode: mode
+        )
+        let outcome = try await install(installer, json: json)
         exit(outcome.exitCode)
-      default:
-        throw Problem(help)
       }
     } catch {
       report(error, profilePath: profilePath, json: json)
@@ -68,21 +84,9 @@ extension CLI {
     }
   }
 
-  private static func install(
-    _ command: Command,
-    json: Bool,
-    profilePath: inout String?
-  ) async throws -> Outcome {
-    let registry = try Registry(home: Registry.home)
-    let file =
-      command.isBundledVanya
-      ? try registry.vanya(new: command.mode == .copy, now: Date())
-      : command.file
-    profilePath = file.path
-
-    let input = try Input(file)
-    let installer = Installer(registry: registry, input: input, mode: command.mode)
-    let report = await runUntilInterrupted(installer)
+  private static func install(_ installer: sending Installer, json: Bool) async throws -> Outcome {
+    let installation = Task { await installer.run() }
+    let report = await installation.interruptibleResult().get()
     Console.clearStatus()
     if json {
       try printJSON(report)
@@ -90,22 +94,6 @@ extension CLI {
       print(report)
     }
     return report.status
-  }
-
-  /// Keep the CLI alive long enough to stop its UI test and helper on Ctrl-C.
-  private static func runUntilInterrupted(_ installer: sending Installer) async -> Report {
-    let installation = Task { await installer.run() }
-    let signalSources = [SIGINT, SIGTERM].map { number in
-      signal(number, SIG_IGN)
-      let source = DispatchSource.makeSignalSource(signal: number, queue: .global())
-      source.setEventHandler { installation.cancel() }
-      source.resume()
-      return source
-    }
-    defer {
-      for source in signalSources { source.cancel() }
-    }
-    return await installation.value
   }
 }
 
@@ -130,5 +118,25 @@ extension CLI {
       nextStep: "Check the input and retry."
     )
     try? printJSON(failure)
+  }
+}
+
+// MARK: - Deletion
+
+extension CLI {
+  private static func delete(
+    _ source: ProfileSource,
+    confirmation: DeletionConfirmation,
+    json: Bool
+  ) async throws {
+    let registry = try Registry(home: Registry.home)
+    let result = try await registry.deletePrimary(for: source, confirm: confirmation.confirm)
+
+    Console.clearStatus()
+    if json {
+      try printJSON(result)
+    } else {
+      print(result.message)
+    }
   }
 }

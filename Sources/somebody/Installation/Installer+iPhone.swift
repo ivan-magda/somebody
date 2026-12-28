@@ -18,9 +18,17 @@ extension Installer {
           return (existing, isNew: false)
         }
 
-        recovery = .recreate
-        guard mode == .recreate else {
+        guard mode.replacesMissingPrimary(for: source) else {
+          recovery = .recreate
           throw Problem("\(primary.device.label) is no longer in the Simulator inventory.")
+        }
+
+        report.device = nil
+        if mode == .primary {
+          Console.log("The previous iPhone was removed. Restoring the saved profile…")
+          report.warnings.append("The previous primary iPhone was removed.")
+        } else {
+          recovery = .recreate
         }
       } else if mode == .recreate {
         throw Problem("No previous primary for this file. Omit --recreate.")

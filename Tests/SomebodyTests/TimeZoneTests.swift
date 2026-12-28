@@ -12,21 +12,36 @@ struct TimeZoneTests {
     // given
     let clock = try ProfileClock("America/New_York")
 
+    // when
+    let error = try #require(throws: Problem.self) {
+      try clock.parse(stamp, field: "start")
+    }
+
     // then
-    #expect(throws: Problem.self) { try clock.parse(stamp, field: "start") }
+    #expect(error.message.hasPrefix("start:"))
   }
 
+  // given
   @Test(arguments: ["GMT", "UTC", "Asia/Calcutta", "Etc/UTC", "America/Argentina/Buenos_Aires"])
-  func namedZonesResolve(_ value: String) {
-    #expect(throws: Never.self) { try ProfileClock(value) }
+  func namedZonesResolve(_ value: String) throws {
+    // when
+    let clock = try ProfileClock(value)
+
+    // then
+    #expect(clock.calendar.timeZone == TimeZone(identifier: value))
   }
 
+  // given
   @Test(arguments: [
     "PST", "GMT+05:30", "UTC-4", "SystemV/PST8PDT", "/etc/localtime", "../Asia/Tokyo",
     "Asia/Somewhere",
   ])
-  func rejectAmbiguousOrUnknownZones(_ value: String) {
-    #expect(throws: Problem.self) { try ProfileClock(value) }
+  func rejectAmbiguousOrUnknownZones(_ value: String) throws {
+    // when
+    let error = try #require(throws: Problem.self) { try ProfileClock(value) }
+
+    // then
+    #expect(error.message.hasPrefix("timeZone:"))
   }
 
   @Test func indiaZonePreservesHalfHourAndCivilDay() throws {

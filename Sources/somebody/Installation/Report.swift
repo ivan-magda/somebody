@@ -38,7 +38,11 @@ struct Report: Encodable {
     }
   }
 
-  mutating func finish(since start: ContinuousClock.Instant, recovery: InstallMode) {
+  mutating func finish(
+    since start: ContinuousClock.Instant,
+    recovery: InstallMode,
+    builtIn: BuiltInProfile? = nil
+  ) {
     elapsedSeconds = start.duration(to: .now).seconds
     if let deviceTimeZone, deviceTimeZone != summary.timeZone {
       warnings.append(
@@ -46,16 +50,22 @@ struct Report: Encodable {
           + "Apps may show times in the iPhone’s zone."
       )
     }
-    nextStep = nextStep(recovery: recovery)
+    nextStep = nextStep(recovery: recovery, builtIn: builtIn)
   }
 }
 
 // MARK: - Next step
 
 extension Report {
-  private func nextStep(recovery: InstallMode) -> String {
+  private func nextStep(recovery: InstallMode, builtIn: BuiltInProfile?) -> String {
     let escapedPath = profilePath.replacingOccurrences(of: "'", with: "'\\''")
-    let retry = "somebody install '\(escapedPath)'"
+    // A file retry cannot recreate a missing primary automatically.
+    let retry: String
+    if let builtIn, recovery == .primary, status == .failed {
+      retry = "somebody install \(builtIn.rawValue)"
+    } else {
+      retry = "somebody install '\(escapedPath)'"
+    }
 
     if status == .ready {
       return accessHint(retry: retry)

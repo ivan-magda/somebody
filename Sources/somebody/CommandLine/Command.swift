@@ -1,37 +1,42 @@
 import Foundation
 
-/// The words of a validate or install command, without the shared options.
-struct Command {
-  let name: String
-  let source: String
-  let mode: InstallMode
-
-  var isBundledVanya: Bool { name == "install" && source == "vanya" }
-  var file: URL { URL(fileURLWithPath: source).standardizedFileURL }
+enum Command: Equatable {
+  case validate(URL)
+  case install(ProfileSource, InstallMode)
+  case delete(ProfileSource, skipConfirmation: Bool)
 
   init(_ arguments: [String]) throws {
-    let modes = arguments.filter { $0 == "--new" || $0 == "--recreate" }
-    let words = arguments.filter { $0 != "--json" && !modes.contains($0) }
-    guard words.count == 2, !words[1].hasPrefix("-"),
-      modes.isEmpty || (modes.count == 1 && words[0] == "install")
-    else {
+    let flags = arguments.filter { $0.hasPrefix("-") && $0 != "--json" }
+    let words = arguments.filter { !$0.hasPrefix("-") }
+    guard words.count == 2 else {
       throw Problem(CLI.help)
     }
 
-    name = words[0]
-    source = words[1]
-    mode =
-      switch modes.first {
-      case "--new": .copy
-      case "--recreate": .recreate
-      default: .primary
-      }
+    let argument = words[1]
+    switch (words[0], flags) {
+    case ("validate", []):
+      self = .validate(URL(fileURLWithPath: argument).standardizedFileURL)
+    case ("install", []):
+      self = .install(ProfileSource(argument), .primary)
+    case ("install", ["--new"]):
+      self = .install(ProfileSource(argument), .copy)
+    case ("install", ["--recreate"]):
+      self = .install(ProfileSource(argument), .recreate)
+    case ("delete", []):
+      self = .delete(ProfileSource(argument), skipConfirmation: false)
+    case ("delete", ["--yes"]):
+      self = .delete(ProfileSource(argument), skipConfirmation: true)
+    default:
+      throw Problem(CLI.help)
+    }
   }
 
   static func asksForHelp(_ arguments: [String]) -> Bool {
-    guard arguments.count <= 2 else { return false }
+    guard arguments.count <= 2 else {
+      return false
+    }
 
-    let options = Array(arguments.drop { $0 == "install" || $0 == "validate" })
+    let options = Array(arguments.drop { $0 == "install" || $0 == "validate" || $0 == "delete" })
     return options == ["--help"] || options == ["-h"]
   }
 }

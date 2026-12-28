@@ -8,3 +8,16 @@ enum InstallMode {
   /// Replace a primary that no longer exists.
   case recreate
 }
+
+extension InstallMode {
+  func replacesMissingPrimary(for source: ProfileSource) -> Bool {
+    switch self {
+    case .primary:
+      return source.builtIn != nil
+    case .copy:
+      return false
+    case .recreate:
+      return true
+    }
+  }
+}

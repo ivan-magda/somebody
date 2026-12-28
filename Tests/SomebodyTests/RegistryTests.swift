@@ -13,10 +13,12 @@ struct RegistryTests {
     let tomorrow = now.addingTimeInterval(86_400)
 
     // when
-    let file = try registry.vanya(new: false, now: now)
+    let file = try registry.profileForInstall(.builtIn(.vanya), mode: .primary, now: now).url
     let first = try Input(file)
-    let again = try Input(registry.vanya(new: false, now: tomorrow))
-    let copy = try Input(registry.vanya(new: true, now: tomorrow))
+    let again = try Input(
+      registry.profileForInstall(.builtIn(.vanya), mode: .primary, now: tomorrow)
+    )
+    let copy = try Input(registry.profileForInstall(.builtIn(.vanya), mode: .copy, now: tomorrow))
 
     // then
     #expect(first.url == again.url)
@@ -25,7 +27,9 @@ struct RegistryTests {
     #expect(first.summary.anchor == "2026-12-27")
     #expect(copy.summary.anchor == "2026-12-28")
     #expect(copy.url != first.url)
-    #expect(try registry.vanya(new: false, now: tomorrow) == file)
+    #expect(
+      try registry.profileForInstall(.builtIn(.vanya), mode: .primary, now: tomorrow).url == file
+    )
 
     // when
     let edited = try Data(contentsOf: file) + Data([10])
@@ -33,7 +37,10 @@ struct RegistryTests {
 
     // then
     #expect(try Input(file).digest != first.digest)
-    #expect(throws: Problem.self) { try registry.vanya(new: false, now: tomorrow) }
+    let error = try #require(throws: Problem.self) {
+      try registry.profileForInstall(.builtIn(.vanya), mode: .primary, now: tomorrow)
+    }
+    #expect(error.message.contains("somebody install vanya --new"))
     #expect(try Data(contentsOf: file) == edited)
   }
 
@@ -63,5 +70,49 @@ extension RegistryTests {
     let binding = InstallationBinding(udid: UUID(), token: UUID(), digest: digest)
     let device = Device(udid: binding.udid, name: "Name", runtime: "test", iOS: "26.5")
     return Installation(binding: binding, device: device)
+  }
+}
+
+extension RegistryTests {
+  @Test func readsLegacyPrimaryWithoutRegeneratingIt() throws {
+    // given
+    let home = temporaryURL()
+    defer { try? FileManager.default.removeItem(at: home) }
+    let registry = try Registry(home: home)
+    let id = UUID()
+    let file = home.appending(path: "vanya-\(id.uuidString).json")
+    let data = try Data(contentsOf: referenceProfile("persona"))
+    let digest = Resources.digest(data)
+    let pointer = home.appending(path: "vanya-primary.json")
+    let saved = Data(#"{"file":"\#(id.uuidString)","digest":"\#(digest)"}"#.utf8)
+    try data.write(to: file)
+    try saved.write(to: pointer)
+
+    // when
+    let source = ProfileSource("vanya")
+    let existing = try registry.existingProfile(for: source)
+    let install = try registry.profileForInstall(source, mode: .primary, now: Date())
+
+    // then
+    #expect(existing?.url == file)
+    #expect(install.url == file)
+    #expect(install.digest == digest)
+    #expect(try Data(contentsOf: pointer) == saved)
+    #expect(try Data(contentsOf: file) == data)
+  }
+
+  @Test func explicitPathsAndValidationStayFileBased() throws {
+    // given
+    let path = URL(fileURLWithPath: "./vanya").standardizedFileURL
+
+    // when
+    let validation = try Command(["validate", "vanya"])
+    let deletion = try Command(["delete", "./vanya"])
+    let installation = try Command(["install", "./vanya"])
+
+    // then
+    #expect(validation == .validate(path))
+    #expect(deletion == .delete(.file(path), skipConfirmation: false))
+    #expect(installation == .install(.file(path), .primary))
   }
 }

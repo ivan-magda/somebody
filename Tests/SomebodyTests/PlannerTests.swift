@@ -320,3 +320,34 @@ extension PlannerTests {
     )
   }
 }
+
+extension PlannerTests {
+  @Test func videoLimitPrecedesLaterDateOverflow() throws {
+    // given
+    let daily = Recurrence(through: "2099-12-31", weekdays: Array(1...7))
+    let walk = EventSpec(
+      id: "walk",
+      title: "Walk",
+      start: "2099-11-01T12:00",
+      minutes: 1,
+      recurrence: daily
+    )
+    let clip = MediaSpec(id: "clip", template: .clip, offsetMinutes: 1440, eventID: walk.id)
+    let input = Profile(
+      kind: .dataset,
+      id: "daily",
+      locale: "en",
+      timeZone: "UTC",
+      anchor: "2099-12-31",
+      seed: 7,
+      events: [walk],
+      media: [clip]
+    )
+
+    // when
+    let error = try #require(throws: Problem.self) { try Planner.expand(input) }
+
+    // then
+    #expect(error.message == "media[0]: limit is 48 videos")
+  }
+}

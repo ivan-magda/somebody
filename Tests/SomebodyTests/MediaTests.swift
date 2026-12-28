@@ -20,26 +20,6 @@ struct MediaTests {
     media: []
   )
 
-  // The local date is September 19, while the UTC date is September 18.
-  private func sample(_ template: Template) throws -> Media {
-    let date = try instant("2026-09-18T18:30:00Z")
-    return Media(
-      id: "sample",
-      template: template,
-      capturedAt: date,
-      favorite: false,
-      place: Place(name: "Мастерская", latitude: 1.25, longitude: -3.5),
-      title: "Замена колеса",
-      value: template == .receipt ? "1 750 ₽" : (template == .timetable ? "20:10" : nil)
-    )
-  }
-
-  private func directory() throws -> URL {
-    let directory = temporaryURL()
-    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
-    return directory
-  }
-
   @Test(arguments: [Template.receipt, .poster, .timetable, .date])
   func jpegCapturesProfileTimeAndOptionalGPS(_ template: Template) async throws {
     // given
@@ -168,14 +148,20 @@ extension MediaTests {
       timeZone: "UTC",
       anchor: "2026-01-01",
       seed: 1,
-      media: ["first", "second"].map { id in
+      media: [
         MediaSpec(
-          id: id,
+          id: "first",
           template: .bundled,
           capturedAt: "2026-01-01T10:00",
           asset: "bay.jpg"
-        )
-      }
+        ),
+        MediaSpec(
+          id: "second",
+          template: .bundled,
+          capturedAt: "2026-01-02T10:00",
+          asset: "bay.jpg"
+        ),
+      ]
     )
     let original = try Resources.asset(named: "bay.jpg", field: "asset")
     let expected = try Data(contentsOf: original)
@@ -195,5 +181,29 @@ extension MediaTests {
     // then
     #expect(try Data(contentsOf: second) == expected)
     #expect(try Data(contentsOf: original) == expected)
+  }
+}
+
+// MARK: - Fixtures
+
+extension MediaTests {
+  // The local date is September 19, while the UTC date is September 18.
+  private func sample(_ template: Template) throws -> Media {
+    let date = try instant("2026-09-18T18:30:00Z")
+    return Media(
+      id: "sample",
+      template: template,
+      capturedAt: date,
+      favorite: false,
+      place: Place(name: "Мастерская", latitude: 1.25, longitude: -3.5),
+      title: "Замена колеса",
+      value: template == .receipt ? "1 750 ₽" : (template == .timetable ? "20:10" : nil)
+    )
+  }
+
+  private func directory() throws -> URL {
+    let directory = temporaryURL()
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+    return directory
   }
 }

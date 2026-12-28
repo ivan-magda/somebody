@@ -61,7 +61,8 @@ extension Profile {
     let decoded = try JSONSerialization.jsonObject(with: JSON.encode(profile))
     let knownCount = try countKnownProperties(in: input, decoded: decoded, path: "profile")
 
-    guard try countWrittenProperties(in: data) == knownCount else {
+    let writtenCount = try data.withUnsafeBytes(countWrittenProperties)
+    guard writtenCount == knownCount else {
       throw Problem("profile", "duplicate JSON property, use each key only once")
     }
   }
@@ -95,7 +96,7 @@ extension Profile {
 
   /// Foundation collapses duplicate keys and accepts trailing commas. Scan
   /// structural bytes only after decoding, when strings and escapes are valid.
-  private static func countWrittenProperties(in data: Data) throws -> Int {
+  private static func countWrittenProperties(in data: UnsafeRawBufferPointer) throws -> Int {
     var count = 0
     var isInString = false
     var isEscaped = false
@@ -107,17 +108,19 @@ extension Profile {
         continue
       }
 
-      switch Character(UnicodeScalar(byte)) {
-      case "\\" where isInString:
+      switch byte {
+      case UInt8(ascii: "\\") where isInString:
         isEscaped = true
-      case "\"":
+      case UInt8(ascii: "\""):
         isInString.toggle()
-      case ":" where !isInString:
+      case UInt8(ascii: ":") where !isInString:
         count += 1
-      case " ", "\t", "\n", "\r":
+      case UInt8(ascii: " "), UInt8(ascii: "\t"), UInt8(ascii: "\n"), UInt8(ascii: "\r"):
         continue
-      case "]", "}":
-        if isAfterComma { throw Problem("profile", "remove the trailing comma") }
+      case UInt8(ascii: "]"), UInt8(ascii: "}"):
+        if isAfterComma {
+          throw Problem("profile", "remove the trailing comma")
+        }
       default:
         break
       }

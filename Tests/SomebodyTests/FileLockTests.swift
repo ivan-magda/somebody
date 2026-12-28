@@ -22,3 +22,20 @@ struct FileLockTests {
     #expect(throws: Never.self) { try FileLock(at: url) }
   }
 }
+
+extension FileLockTests {
+  @Test func releasingLastOwnerUnlocksFile() throws {
+    // given
+    let url = temporaryURL()
+    defer { try? FileManager.default.removeItem(at: url) }
+    var owner: FileLock? = try FileLock(at: url)
+    try #require(owner != nil && FileLock.isHeld(at: url))
+
+    // when
+    owner = nil
+
+    // then
+    #expect(!FileLock.isHeld(at: url))
+    #expect(throws: Never.self) { try FileLock(at: url) }
+  }
+}

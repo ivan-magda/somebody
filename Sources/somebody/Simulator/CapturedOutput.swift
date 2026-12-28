@@ -36,11 +36,35 @@ struct CapturedOutput {
   static func text(of file: FileHandle) throws -> String {
     try file.seek(toOffset: 0)
     let data = try file.readToEnd() ?? Data()
-    // Diagnostics can contain broken UTF-8. Replace those bytes and keep the rest.
-    // swiftlint:disable:next optional_data_string_conversion
-    return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+    let text = String(validating: data, as: UTF8.self) ?? repairedText(data)
+    return text.trimmingCharacters(in: .whitespacesAndNewlines)
   }
+}
 
+// MARK: - Diagnostics
+
+extension CapturedOutput {
+  /// A malformed byte in a tool's diagnostic must not hide the rest of the message.
+  private static func repairedText(_ data: Data) -> String {
+    var bytes = data.makeIterator()
+    var decoder = UTF8()
+    var text = ""
+    while true {
+      switch decoder.decode(&bytes) {
+      case .scalarValue(let scalar):
+        text.unicodeScalars.append(scalar)
+      case .error:
+        text.unicodeScalars.append("\u{FFFD}")
+      case .emptyInput:
+        return text
+      }
+    }
+  }
+}
+
+// MARK: - Temporary files
+
+extension CapturedOutput {
   private static func makeFile(named name: String, in folder: URL) throws -> FileHandle {
     let url = folder.appendingPathComponent(name)
     try Data().write(to: url)

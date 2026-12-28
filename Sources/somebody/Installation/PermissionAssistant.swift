@@ -34,7 +34,11 @@ struct PermissionAssistant: Sendable {
     Console.log("\(device.name) · \(instruction)")
     try? await simulator.show(device)
   }
+}
 
+// MARK: - Photos UI test
+
+extension PermissionAssistant {
   private func runPhotoAccessTest(timeout: Int) async {
     let files = FileManager.default
     let testRun = Resources.root.appendingPathComponent("SimulatorAccess/PhotoAccess.xctestrun")

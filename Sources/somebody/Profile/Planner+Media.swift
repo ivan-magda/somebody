@@ -19,9 +19,7 @@ extension Planner {
       if let id = spec.eventID, occurrences.isEmpty {
         throw Problem(field + ".eventID", "unknown ID '\(id)'")
       }
-      for media in try records(for: spec, occurrences: occurrences, field: field) {
-        try collection.add(media, field: field)
-      }
+      try addRecords(for: spec, occurrences: occurrences, field: field, to: &collection)
     }
 
     for (index, series) in (profile.monthly ?? []).enumerated() {
@@ -31,34 +29,40 @@ extension Planner {
     }
     return collection
   }
+}
 
+// MARK: - Occurrences
+
+extension Planner {
   /// A fixed time gives one record. An offset gives one per event occurrence.
-  private func records(
+  private func addRecords(
     for spec: MediaSpec,
     occurrences: [Appointment],
-    field: String
-  ) throws -> [Media] {
+    field: String,
+    to collection: inout MediaCollection
+  ) throws {
     switch (spec.capturedAt, spec.offsetMinutes) {
     case (let capturedAt?, nil):
       if let occurrence = occurrences.first, occurrence.id != spec.eventID {
         throw Problem(field + ".eventID", "use offsetMinutes to follow a recurring event")
       }
       let date = try clock.parse(capturedAt, field: field + ".capturedAt")
-      return [spec.record(id: spec.id, at: date)]
+      try collection.add(spec.record(id: spec.id, at: date), field: field)
 
     case (nil, let offset?):
       guard !occurrences.isEmpty else {
         throw Problem(field + ".eventID", "required with offsetMinutes")
       }
       try checkRange(offset, -10080...10080, field + ".offsetMinutes")
-      return try occurrences.map { event in
+      for event in occurrences {
         let date = event.start.addingTimeInterval(TimeInterval(offset * 60))
         try checkRange(
           clock.calendar.component(.year, from: date),
           ProfileClock.supportedYears,
           field + ".offsetMinutes (year)"
         )
-        return spec.record(id: spec.id + event.occurrenceSuffix, at: date, during: event)
+        let id = spec.id + event.occurrenceSuffix
+        try collection.add(spec.record(id: id, at: date, during: event), field: field)
       }
 
     default:

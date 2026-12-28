@@ -57,6 +57,7 @@ extension Simulator {
     let name: String
     let udid: UUID
     let isAvailable: Bool
+    let state: String?
   }
 
   private static func supportedRuntimes() async throws -> [Runtime] {
@@ -179,5 +180,77 @@ extension Simulator {
 
   func stopHelper(on device: Device) async {
     _ = try? await Tool.simctl(["terminate", device.id, bundleID], timeout: 15)
+  }
+}
+
+// MARK: - Deletion
+
+extension Simulator {
+  func prepareDeletion(_ installation: Installation) async throws {
+    let device = installation.device
+    let needsBoot = try await isShutDown(installation)
+    if needsBoot {
+      Console.log("Starting the iPhone to verify ownership before deletion…")
+    }
+
+    do {
+      if needsBoot {
+        try await boot(device)
+      }
+      try await verifyDeletion(installation)
+      Console.updateStatus("Shutting down the iPhone…")
+      try await Tool.simctl(["shutdown", device.id])
+      guard try await isShutDown(installation) else {
+        throw Problem("The iPhone restarted during deletion. Check Device Hub.")
+      }
+      try Task.checkCancellation()
+    } catch {
+      if needsBoot {
+        await Task { _ = try? await Tool.simctl(["shutdown", device.id]) }.value
+      }
+      throw error
+    }
+  }
+
+  func deleteVerifiedDevice(_ device: Device) async throws {
+    try await Tool.simctl(["delete", device.id])
+    guard try await existing(device) == nil else {
+      throw Problem("The iPhone is still listed. Check Device Hub before retrying.")
+    }
+  }
+
+  private func isShutDown(_ installation: Installation) async throws -> Bool {
+    let listing = try await Tool.simctl(["list", "devices", "--json"])
+    let data = Data(listing.utf8)
+    guard let current = try Self.resolve(installation.device, listing: data, runtimes: runtimes)
+    else {
+      throw Problem("The iPhone disappeared during deletion. Retry to check its status.")
+    }
+    try installation.checkDeletionTarget(current)
+
+    let inventory = try JSON.decode(DeviceListing.self, from: data)
+    let device = inventory.devices[current.runtime]?.first { $0.udid == current.udid }
+    switch device?.state {
+    case "Shutdown":
+      return true
+    case "Booted":
+      return false
+    default:
+      throw Problem("Wait for the iPhone to finish starting or shutting down, then retry.")
+    }
+  }
+
+  private func verifyDeletion(_ installation: Installation) async throws {
+    // An erased iPhone can retain both the UDID and the display name.
+    let folder = try await documents(on: installation.device)
+    let handoff = Handoff(documents: folder, run: UUID())
+    let lock = try FileLock(at: handoff.lock)
+    defer { lock.unlock() }
+
+    guard let receipt = try? JSON.read(Receipt.self, at: handoff.receipt),
+      receipt.binding == installation.binding
+    else {
+      throw Problem("The iPhone’s receipt is missing or mismatched. Inspect it in Device Hub.")
+    }
   }
 }

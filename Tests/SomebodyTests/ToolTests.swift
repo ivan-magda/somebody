@@ -34,3 +34,19 @@ struct ToolTests {
     #expect(error.message.contains("timed out"))
   }
 }
+
+extension ToolTests {
+  @Test func malformedUTF8PreservesSurroundingDiagnostic() throws {
+    // given
+    let output = try CapturedOutput()
+    defer { output.remove() }
+    let bytes = Data("  Ошибка ".utf8) + Data([0xFF]) + Data(" here\n".utf8)
+    try output.standardError.write(contentsOf: bytes)
+
+    // when
+    let message = try CapturedOutput.text(of: output.standardError)
+
+    // then
+    #expect(message == "Ошибка � here")
+  }
+}
