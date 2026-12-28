@@ -1,0 +1,41 @@
+#!/bin/bash
+# Smoke-test the actual archive, including a prefix with spaces and an upgrade.
+set -euo pipefail
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+tar -xzf "$1" -C "$work"
+export PREFIX="$work/Test Install"
+root="$PREFIX/libexec/somebody"
+command="$PREFIX/bin/somebody"
+installer="$work/Somebody/install.sh"
+
+"$installer" >/dev/null
+test -L "$command"
+test -x "$root/SomebodyHelper.app/SomebodyHelper"
+codesign --verify --deep --strict "$root/SomebodyHelper.app"
+test -s "$root/skills/somebody/SKILL.md"
+test -s "$root/skills/somebody/references/profile.schema.json"
+test -s "$work/Somebody/README.md"
+
+# plutil lists keys when a dictionary is extracted as raw text.
+manifest="$root/Assets/Manifest.json"
+{ printf '{"assets":'; cat "$manifest"; printf '}'; } | plutil -extract assets raw - > "$work/assets"
+test -s "$work/assets"
+while IFS= read -r name; do
+    expected=$(plutil -extract "${name//./\\.}" raw "$manifest")
+    actual=$(shasum -a 256 "$root/Assets/Media/$name")
+    if [[ "${actual%% *}" != "$expected" ]]; then
+        echo "Packaged media checksum failed for $name" >&2
+        exit 1
+    fi
+done < "$work/assets"
+
+cd "$work"
+export DEVELOPER_DIR="$work/no-xcode"
+"$installer" >/dev/null
+for kind in dataset persona; do
+    "$command" validate "$root/skills/somebody/references/$kind.json" --json > "$kind.json"
+    test "$(plutil -extract status raw "$kind.json")" = valid
+    test "$(plutil -extract summary.kind raw "$kind.json")" = "$kind"
+done
+echo "Packaged installer, media, helper signature and both skill examples passed"
