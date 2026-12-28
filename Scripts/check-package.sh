@@ -35,6 +35,9 @@ cmp "$(dirname "$0")/../README.md" "$readme"
 sed -En 's/.*(src|srcset)="([^"]+)".*/\2/p' "$readme" > "$work/images"
 test -s "$work/images"
 while IFS= read -r image; do
+    if [[ "$image" == https://* ]]; then
+        continue
+    fi
     test -s "$work/Somebody/$image"
     cmp "$(dirname "$0")/../$image" "$work/Somebody/$image"
 done < "$work/images"
