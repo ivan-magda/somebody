@@ -27,16 +27,12 @@ Somebody requires an Apple Silicon Mac running macOS 26 or later. To create a si
 
 ### Set up with a coding agent
 
-Copy this into Codex or Claude Code.
+Paste this into Codex or Claude Code.
 
 ```text
-Set up Somebody from https://github.com/ivan-magda/somebody for this agent.
-Follow the README to install the CLI with Homebrew and the skill for this
-agent only. Reuse existing installations. Verify both and tell me if I
-need a new session. Don’t create a simulator or change my project.
+Install https://github.com/ivan-magda/somebody and its skill for this agent.
+Verify both without creating a simulator or changing my project.
 ```
-
-To install it yourself, choose an option below.
 
 ### Homebrew
 
