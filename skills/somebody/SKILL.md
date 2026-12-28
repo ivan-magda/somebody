@@ -33,12 +33,14 @@ somebody validate "$profile" --json > "$report"
 
 Require a successful exit and `status` of `valid`. Compare `summary` and the expanded `plan` with every explicit condition. Check `summary.counts`, `summary.mediaByMonth`, requested subgroups, links, exceptions and missing fields. Verify zero records in excluded stores. Convert UTC instants to `plan.timeZone` before grouping by local day. Check exact local date sets for repeats. For free time, merge the occupied intervals clipped to the requested window and compare every gap. Use local JSON tools for large results. Fix your own draft and revalidate if it differs. Preserve files supplied by the user.
 
-For a file-only request, give the validated path and expected results, then stop. Otherwise run and wait for the final report. Relay any permission request on stderr with the device name while it is pending.
+For a file-only request, give the validated path and expected results, then stop. Otherwise run the install and follow the same process through completion. Cold starts and permission prompts can take several minutes. Use a long enough tool timeout or track the background task. Relay any permission request on stderr with the device name while it is pending.
 
 ```sh
 somebody install "$profile" --json
 ```
 
-Only exit 0 with `ready` confirms installation. Report the status, profile path, device name and UDID if created, verified constraints, assumptions and any time-zone warning. Distinguish generated test media from real footage. For a persona, suggest where to see a linked episode. The user's app requests its own access. Finish with the profile and the result. Only add a separate preview or other deliverables when requested.
+Only exit 0 with `ready` confirms installation. If the process ends without a final report, the outcome is unknown. Use the CLI's verified counts for this profile. Even a new iPhone can contain stock photos and contacts. Never inspect Simulator databases or private data directories, or remove existing records to change library totals.
+
+Report the status, profile path, device name and UDID if created, verified constraints, assumptions and any time-zone warning. Distinguish generated test media from real footage. For a persona, suggest where to see a linked episode. The user's app requests its own access. Finish with the profile and the result. Only add a separate preview or other deliverables when requested.
 
 For `partial` or `failed`, report confirmed versus expected counts by store, the cause and next step. Keep the validated file and give the exact retry command. If the CLI itself is unavailable, label any draft unvalidated. Never replace the installer with a script, change permissions yourself or erase a device. A normal repeat rechecks the primary device. If the CLI confirms the primary is missing, offer `--recreate` and wait for agreement. A failed copy cannot be rechecked by a plain repeat. Use `--new` only for a requested separate copy. A saved file preserves dates, while `install vanya --new` anchors a new story today.
