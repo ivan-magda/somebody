@@ -15,6 +15,14 @@ struct Binding: Codable, Sendable, Equatable {
 struct Request: Codable, Sendable {
     let binding: Binding
     let plan: Plan
+    let permissionSeconds: Int
+
+    init(binding: Binding, plan: Plan, permissionTimeout: String?) {
+        self.binding = binding
+        self.plan = plan
+        let seconds = permissionTimeout.flatMap(Int.init) ?? 480
+        self.permissionSeconds = max(1, min(3600, seconds))
+    }
 }
 
 /// A key is absent only if the store has never been attempted. A pending entry
@@ -121,4 +129,15 @@ struct Handoff {
     var folder: URL { documents.appendingPathComponent(Self.prefix + run.uuidString) }
     var request: URL { folder.appendingPathComponent("request.json") }
     var progress: URL { folder.appendingPathComponent("progress.json") }
+
+    /// An authorization callback can arrive after the host has stopped waiting.
+    /// Do not rely solely on simctl terminating the app in time.
+    func requireActive(before deadline: ContinuousClock.Instant?, store: Store) throws {
+        if let deadline, ContinuousClock.now >= deadline {
+            throw Problem("Timed out waiting for \(store.rawValue) access. Retry the installation.")
+        }
+        guard FileManager.default.fileExists(atPath: request.path) else {
+            throw Problem("The Mac has closed this installation request.")
+        }
+    }
 }

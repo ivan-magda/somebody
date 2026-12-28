@@ -6,6 +6,7 @@ struct Import {
     let handoff: Handoff
     let plan: Plan
     let update: @MainActor @Sendable (Snapshot) -> Void
+    private let permissionLimit: Duration
     private var receipt: Receipt
     private var snapshot: Snapshot
 
@@ -16,6 +17,7 @@ struct Import {
         let receipt = try JSON.read(Receipt.self, at: handoff.receipt).checked(request.binding)
         self.handoff = handoff
         self.plan = request.plan
+        self.permissionLimit = .seconds(request.permissionSeconds)
         self.receipt = receipt
         self.update = update
         snapshot = Snapshot(plan: plan, receipt: receipt)
@@ -59,7 +61,9 @@ struct Import {
         result.status = .checking
         snapshot.stores[key] = result
         try await publish("Checking \(key) access")
+        var deadline: ContinuousClock.Instant?
         if Access.needsPrompt(store) {
+            deadline = .now + permissionLimit
             result.status = .permission
             snapshot.stores[key] = result
             let hint = store == .photos ? " A new iPhone may take several minutes to show this prompt." : ""
@@ -75,6 +79,7 @@ struct Import {
             return
         }
 
+        try handoff.requireActive(before: deadline, store: store)
         if receipt.saved[key] == nil {
             guard try await create(store, result: &result) else { return }
         }

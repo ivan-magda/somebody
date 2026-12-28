@@ -104,12 +104,14 @@ struct Installer {
         if receipt.saved[Store.photos.rawValue] == nil {
             report.stagedMediaBytes = try await stageMedia(in: handoff.folder, device: device)
         }
-        let request = Request(binding: receipt.binding, plan: input.plan)
+        let request = Request(
+            binding: receipt.binding, plan: input.plan, permissionTimeout: environment["SOMEBODY_PERMISSION_TIMEOUT"]
+        )
         try JSON.write(request, to: handoff.request)
         CLI.progress("\(device.label) · starting verification helper")
         do {
             try await simulator.start(handoff.run, on: device)
-            try await wait(handoff, on: device, report: &report)
+            try await wait(handoff, on: device, permissionLimit: request.permissionSeconds, report: &report)
         } catch {
             await simulator.stop(on: device)
             if let last = try? JSON.read(Snapshot.self, at: handoff.progress) {
@@ -156,10 +158,9 @@ struct Installer {
         return bytes
     }
 
-    private func wait(_ handoff: Handoff, on device: Device, report: inout Report) async throws {
+    private func wait(_ handoff: Handoff, on device: Device, permissionLimit: Int, report: inout Report) async throws {
         // On a freshly migrated iOS 26.5 phone the Photos request can take
         // several minutes just to display. The deadline must include that wait.
-        let permissionLimit = environment["SOMEBODY_PERMISSION_TIMEOUT"].flatMap(Int.init) ?? 480
         var last = ContinuousClock.now
         var message = ""
         var waitingForPermission = false
@@ -185,7 +186,7 @@ struct Installer {
                     return
                 }
             }
-            let limit = waitingForPermission ? max(1, min(3600, permissionLimit)) : 180
+            let limit = waitingForPermission ? permissionLimit : 180
             if last.duration(to: .now) >= .seconds(limit) {
                 let step = message.isEmpty ? "waiting for helper launch" : message
                 throw Problem("Timed out on \(device.label) after \(limit)s. Last step: \(step) Check permissions or restart this iPhone and retry.")

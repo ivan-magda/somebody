@@ -54,6 +54,29 @@ struct ReceiptTests {
         #expect(throws: Problem.self) { try receipt.checked(clone) }
     }
 
+    @Test func permissionLimitTravelsWithTheRequest() throws {
+        let binding = Binding(udid: UUID(), token: UUID(), digest: "abc")
+        let cases: [(String?, Int)] = [(nil, 480), ("bad", 480), ("0", 1), ("71", 71), ("3601", 3600)]
+        for (setting, expected) in cases {
+            let request = Request(binding: binding, plan: plan, permissionTimeout: setting)
+            let decoded = try JSON.decode(Request.self, from: JSON.encode(request))
+            #expect(decoded.permissionSeconds == expected)
+        }
+    }
+
+    @Test func accessMustReturnDuringTheCurrentRequest() throws {
+        let files = FileManager.default
+        let handoff = Handoff(documents: files.temporaryDirectory, run: UUID())
+        try files.createDirectory(at: handoff.folder, withIntermediateDirectories: false)
+        defer { try? files.removeItem(at: handoff.folder) }
+        try Data().write(to: handoff.request)
+        try handoff.requireActive(before: nil, store: .photos)
+        try handoff.requireActive(before: .now + .seconds(10), store: .contacts)
+        #expect(throws: Problem.self) { try handoff.requireActive(before: .now, store: .reminders) }
+        try files.removeItem(at: handoff.request)
+        #expect(throws: Problem.self) { try handoff.requireActive(before: nil, store: .photos) }
+    }
+
     @Test func lockCannotBeTakenUntilReleased() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: url) }
