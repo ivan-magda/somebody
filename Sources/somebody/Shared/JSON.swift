@@ -4,7 +4,9 @@ enum JSON {
   static func encode<T: Encodable>(_ value: T, pretty: Bool = false) throws -> Data {
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-    if pretty { encoder.outputFormatting.insert(.prettyPrinted) }
+    if pretty {
+      encoder.outputFormatting.insert(.prettyPrinted)
+    }
     encoder.dateEncodingStrategy = .iso8601
     return try encoder.encode(value)
   }

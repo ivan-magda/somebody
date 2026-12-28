@@ -82,10 +82,10 @@ extension Profile {
         count += try countKnownProperties(in: value, decoded: decodedValue, path: keyPath)
       }
     } else if let inputArray = input as? [Any], let decodedArray = decoded as? [Any] {
-      for (index, pair) in zip(inputArray, decodedArray).enumerated() {
+      for (index, (value, decodedValue)) in zip(inputArray, decodedArray).enumerated() {
         count += try countKnownProperties(
-          in: pair.0,
-          decoded: pair.1,
+          in: value,
+          decoded: decodedValue,
           path: "\(path)[\(index)]"
         )
       }

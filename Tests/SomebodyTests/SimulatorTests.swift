@@ -1,0 +1,53 @@
+import Foundation
+import Testing
+
+@testable import somebody
+
+struct SimulatorTests {
+  @Test func selectsOnlyAvailableArmIPhones() {
+    #expect(makeRuntime(version: "26.5").isSupported)
+    #expect(!makeRuntime(version: "18.5").isSupported)
+    #expect(!makeRuntime(version: "26.5", family: "iPad").isSupported)
+    #expect(!makeRuntime(version: "26.5", isAvailable: false).isSupported)
+    #expect(!makeRuntime(version: "26.5", architecture: "x86_64").isSupported)
+  }
+
+  @Test func missingRuntimeDoesNotDecideWhetherAnIPhoneExists() throws {
+    // given
+    let device = Device(udid: UUID(), name: "Somebody", runtime: "old", iOS: "26.5")
+    let unavailable = Data(
+      """
+      {"devices":{"old":[{"udid":"\(device.id)","name":"Somebody","isAvailable":false}]}}
+      """.utf8
+    )
+    let removed = Data(#"{"devices":{"new":[]}}"#.utf8)
+
+    // then
+    #expect(throws: Problem.self) {
+      try Simulator.resolve(device, listing: unavailable, runtimes: [])
+    }
+    #expect(try Simulator.resolve(device, listing: removed, runtimes: []) == nil)
+    #expect(throws: DecodingError.self) {
+      try Simulator.resolve(device, listing: Data("{}".utf8), runtimes: [])
+    }
+  }
+}
+
+// MARK: - Fixtures
+
+extension SimulatorTests {
+  private func makeRuntime(
+    version: String,
+    family: String = "iPhone",
+    isAvailable: Bool = true,
+    architecture: String = "arm64"
+  ) -> Runtime {
+    Runtime(
+      identifier: "com.apple.CoreSimulator.SimRuntime.iOS-\(version)",
+      version: version,
+      isAvailable: isAvailable,
+      supportedDeviceTypes: [.init(productFamily: family, identifier: "sample")],
+      supportedArchitectures: [architecture]
+    )
+  }
+}

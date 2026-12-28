@@ -14,7 +14,9 @@ struct MediaCollection {
   private var assetSizes: [String: Int] = [:]
 
   mutating func add(_ media: Media, field: String) throws {
-    if media.isVideo { videoCount += 1 }
+    if media.isVideo {
+      videoCount += 1
+    }
     let imageCount = records.count + 1 - videoCount
     guard videoCount <= Self.maxVideos else {
       throw Problem(field, "limit is 48 videos")

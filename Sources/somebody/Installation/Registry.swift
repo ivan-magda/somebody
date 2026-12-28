@@ -69,7 +69,7 @@ extension Registry {
   /// Keep the primary's dates forever. Only a copy gets a profile for today.
   func vanya(new: Bool, now: Date) throws -> URL {
     let lock = try FileLock(at: file("vanya.lock"))
-    defer { withExtendedLifetime(lock) {} }
+    defer { lock.unlock() }
 
     let pointer = file("vanya-primary.json")
     if !new && files.fileExists(atPath: pointer.path) {
@@ -80,7 +80,9 @@ extension Registry {
     let vanya = PrimaryVanya(file: UUID(), digest: Resources.digest(data))
     let url = vanyaProfile(vanya.file)
     try data.write(to: url, options: .withoutOverwriting)
-    if !new { try JSON.write(vanya, to: pointer) }
+    if !new {
+      try JSON.write(vanya, to: pointer)
+    }
     return url
   }
 

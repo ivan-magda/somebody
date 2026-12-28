@@ -215,51 +215,48 @@ private struct Verifier {
     title: String,
     notes: String?
   ) -> [String] {
-    var fields: [String] = []
-    let isInContainer = item.calendar?.calendarIdentifier == saved.containerID
-    if !isInContainer || item.calendar?.title != EventKitStore.containerTitle {
-      fields.append("calendar")
-    }
-    if item.title != title { fields.append("title") }
-    if item.notes != notes { fields.append("notes") }
-    if item.hasRecurrenceRules { fields.append("recurrence") }
-    return fields
+    let container = item.calendar
+    let isInContainer =
+      container?.calendarIdentifier == saved.containerID
+      && container?.title == EventKitStore.containerTitle
+
+    return changedFields([
+      "calendar": isInContainer,
+      "title": item.title == title,
+      "notes": item.notes == notes,
+      "recurrence": !item.hasRecurrenceRules,
+    ])
   }
 
-  private func changes(
-    to event: EKEvent,
-    from spec: Appointment
-  ) -> [String] {
-    var fields: [String] = []
-    if event.isAllDay { fields.append("all-day status") }
-    if event.startDate != spec.start { fields.append("start") }
-    if event.endDate != spec.end { fields.append("end") }
-    if event.timeZone != calendar.timeZone { fields.append("timeZone") }
-    if event.location != spec.place?.name { fields.append("place") }
-
+  private func changes(to event: EKEvent, from spec: Appointment) -> [String] {
     let coordinate = event.structuredLocation?.geoLocation?.coordinate
-    let isSameLatitude = coordinate?.latitude == spec.place?.latitude
-    let isSameLongitude = coordinate?.longitude == spec.place?.longitude
-    if !isSameLatitude || !isSameLongitude { fields.append("coordinates") }
-    return fields
+    let hasSameCoordinates =
+      coordinate?.latitude == spec.place?.latitude
+      && coordinate?.longitude == spec.place?.longitude
+
+    return changedFields([
+      "all-day status": !event.isAllDay,
+      "start": event.startDate == spec.start,
+      "end": event.endDate == spec.end,
+      "timeZone": event.timeZone == calendar.timeZone,
+      "place": event.location == spec.place?.name,
+      "coordinates": hasSameCoordinates,
+    ])
   }
 
-  private func changes(
-    to reminder: EKReminder,
-    from spec: Reminder
-  ) -> [String] {
-    var fields: [String] = []
-    let expected = EventKitStore.dueComponents(for: spec, in: calendar)
-    let actual = reminder.dueDateComponents
+  private func changes(to reminder: EKReminder, from spec: Reminder) -> [String] {
+    let expectedDue = EventKitStore.dueComponents(for: spec, in: calendar)
+    let actualDue = reminder.dueDateComponents
     let components: [Calendar.Component] = [.year, .month, .day, .hour, .minute, .second]
     let isSameDue = components.allSatisfy { component in
-      actual?.value(for: component) == expected?.value(for: component)
+      actualDue?.value(for: component) == expectedDue?.value(for: component)
     }
-    if !isSameDue { fields.append("due") }
-    if actual?.timeZone != expected?.timeZone { fields.append("timeZone") }
 
-    if reminder.isCompleted != (spec.completedAt != nil) { fields.append("completion") }
-    if reminder.completionDate != spec.completedAt { fields.append("completedAt") }
-    return fields
+    return changedFields([
+      "due": isSameDue,
+      "timeZone": actualDue?.timeZone == expectedDue?.timeZone,
+      "completion": reminder.isCompleted == (spec.completedAt != nil),
+      "completedAt": reminder.completionDate == spec.completedAt,
+    ])
   }
 }

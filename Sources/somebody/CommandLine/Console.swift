@@ -31,7 +31,9 @@ enum Console {
   }
 
   static func clearStatus() {
-    if isInteractive { write(clearLine) }
+    if isInteractive {
+      write(clearLine)
+    }
   }
 
   private static var terminalWidth: Int {

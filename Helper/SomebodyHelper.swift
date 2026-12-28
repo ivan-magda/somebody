@@ -53,7 +53,7 @@ struct SomebodyHelper: App {
     let handoff = Handoff(documents: .documentsDirectory, run: runID)
     do {
       let lock = try FileLock(at: handoff.lock)
-      defer { withExtendedLifetime(lock) {} }
+      defer { lock.unlock() }
 
       var job = try Import(handoff: handoff) { snapshot = $0 }
       name = job.plan.name

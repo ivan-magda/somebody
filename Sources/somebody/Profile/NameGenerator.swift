@@ -3,6 +3,8 @@ import Foundation
 /// Step through a permutation of 540 names. There are more possible names
 /// than the total contacts limit, including manually requested duplicates.
 struct NameGenerator {
+  typealias Name = (given: String, family: String)
+
   let phonePrefix: String
 
   private let given: [Substring]
@@ -47,13 +49,25 @@ struct NameGenerator {
     }
   }
 
-  mutating func next() -> (given: String, family: String) {
-    defer { index = (index + 37) % (given.count * family.count) }
+  /// Skip the names that are already taken, and take the one returned.
+  mutating func next(excluding usedNames: inout Set<String>) -> Name {
+    var name = next()
+    while !usedNames.insert(name.given + " " + name.family).inserted {
+      name = next()
+    }
+    return name
+  }
 
+  private mutating func next() -> Name {
     let givenIndex = index % given.count
-    let familyName = family[index / given.count]
+    let familyIndex = index / given.count
+    index = (index + 37) % (given.count * family.count)
+
     // The second half of the Russian given names is feminine.
     let isFeminine = hasGenderedFamilyNames && givenIndex >= 15
-    return (String(given[givenIndex]), familyName + (isFeminine ? "а" : ""))
+    return (
+      given: String(given[givenIndex]),
+      family: family[familyIndex] + (isFeminine ? "а" : "")
+    )
   }
 }

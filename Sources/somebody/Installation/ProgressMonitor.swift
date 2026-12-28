@@ -36,7 +36,9 @@ struct ProgressMonitor {
       if let snapshot = try readSnapshot() {
         if snapshot.message != message {
           startStep(snapshot)
-          if isWaitingForPermission { onPrompt(snapshot.isWaitingForPhotosPermission) }
+          if isWaitingForPermission {
+            onPrompt(snapshot.isWaitingForPhotosPermission)
+          }
         }
         if snapshot.done { return snapshot }
       }

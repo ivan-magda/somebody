@@ -12,17 +12,26 @@ struct VanyaYear {
     try clock.day(clock.adding(.day, offset, to: date ?? today))
   }
 
-  // Keep the ice in January and the green hills in summer. Choose a real
-  // weekend in the rolling year, leaving room for tickets bought earlier.
+  /// Keep the ice in January and the green hills in summer. Choose a real
+  /// weekend in the rolling year, leaving room for tickets bought earlier.
   func weekend(_ month: Int, near target: Int, sunday: Bool = false) throws -> Date {
     let calendar = clock.calendar
     let weekday = sunday ? 1 : 7
     let daysBack = (calendar.component(.weekday, from: today) - weekday + 6) % 7 + 1
-    let candidates = try (0..<51).map { try clock.adding(.day, -daysBack - $0 * 7, to: today) }
+    let pastWeekends = try (0..<51).map { weeks in
+      try clock.adding(.day, -daysBack - weeks * 7, to: today)
+    }
+
+    func distanceToTarget(_ date: Date) -> Int {
+      abs(calendar.component(.day, from: date) - target)
+    }
+    let closest =
+      pastWeekends
       .filter { calendar.component(.month, from: $0) == month }
-    func distance(_ date: Date) -> Int { abs(calendar.component(.day, from: date) - target) }
-    guard let closest = candidates.min(by: { distance($0) < distance($1) })
-    else { throw Problem("anchor", "cannot find a weekend in month \(month)") }
+      .min { distanceToTarget($0) < distanceToTarget($1) }
+    guard let closest else {
+      throw Problem("anchor", "cannot find a weekend in month \(month)")
+    }
     return closest
   }
 

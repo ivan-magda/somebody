@@ -43,15 +43,25 @@ extension Artwork {
 
     drawDashedLine(on: canvas, y: 697, color: ink)
     drawDashedLine(on: canvas, y: 420, color: ink)
+    drawTotal(on: canvas, labelColor: blue, color: ink)
+  }
+
+  private func drawTotal(on canvas: CGContext, labelColor: Int, color: Int) {
     canvas.drawText(
       isRussian ? "ИТОГО" : "TOTAL",
       at: CGPoint(x: 146, y: 325),
       width: 600,
       size: 36,
-      color: blue,
+      color: labelColor,
       font: "Menlo-Bold"
     )
-    canvas.drawText(media.value, at: CGPoint(x: 140, y: 181), width: 665, size: 114, color: ink)
+    canvas.drawText(
+      media.value,
+      at: CGPoint(x: 140, y: 181),
+      width: 665,
+      size: 114,
+      color: color
+    )
   }
 
   private func drawDashedLine(on canvas: CGContext, y: CGFloat, color: Int) {

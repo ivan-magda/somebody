@@ -1,11 +1,11 @@
 import Darwin
 import Foundation
 
-/// An advisory lock held for as long as the object lives.
+/// An advisory lock between processes. Closing the file releases it.
 ///
 /// Keep the inode in place. Another process may already have opened this file.
 final class FileLock {
-  private let descriptor: Int32
+  private var descriptor: Int32?
 
   init(at url: URL) throws {
     let descriptor = open(url.path, O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, 0o600)
@@ -21,6 +21,17 @@ final class FileLock {
     self.descriptor = descriptor
   }
 
+  deinit {
+    unlock()
+  }
+
+  func unlock() {
+    if let descriptor {
+      close(descriptor)
+    }
+    descriptor = nil
+  }
+
   /// A killed host releases the advisory lock even if its request file remains.
   static func isHeld(at url: URL) -> Bool {
     let descriptor = open(url.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW)
@@ -28,9 +39,5 @@ final class FileLock {
     defer { close(descriptor) }
 
     return flock(descriptor, LOCK_SH | LOCK_NB) != 0 && errno == EWOULDBLOCK
-  }
-
-  deinit {
-    close(descriptor)
   }
 }

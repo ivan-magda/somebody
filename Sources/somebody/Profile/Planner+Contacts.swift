@@ -17,29 +17,42 @@ extension Planner {
       try checkGroup(group, existingContacts: contacts.count, field: "contactGroups[\(index)]")
 
       for number in 1...group.count {
-        var name = names.next()
-        while !usedNames.insert(name.given + " " + name.family).inserted {
-          name = names.next()
-        }
-
-        let position = contacts.count + 1
-        let phones = (0..<group.phoneCount).map {
-          names.phonePrefix + String(format: "%07d", position * 10 + $0)
-        }
         contacts.append(
           Person(
-            id: "\(group.id).\(number)",
-            givenName: name.given,
-            familyName: name.family,
-            organization: group.organization,
-            phones: phones,
-            emails: group.email == true ? ["contact\(position)@example.com"] : nil,
-            avatar: group.avatar
+            member: number,
+            of: group,
+            position: contacts.count + 1,
+            name: names.next(excluding: &usedNames),
+            phonePrefix: names.phonePrefix
           )
         )
       }
     }
     return contacts
+  }
+}
+
+extension Person {
+  /// The position among all contacts keeps generated phones and emails unique.
+  fileprivate init(
+    member number: Int,
+    of group: ContactGroup,
+    position: Int,
+    name: NameGenerator.Name,
+    phonePrefix: String
+  ) {
+    let phones = (0..<group.phoneCount).map { index in
+      phonePrefix + String(format: "%07d", position * 10 + index)
+    }
+    self.init(
+      id: "\(group.id).\(number)",
+      givenName: name.given,
+      familyName: name.family,
+      organization: group.organization,
+      phones: phones,
+      emails: group.email == true ? ["contact\(position)@example.com"] : nil,
+      avatar: group.avatar
+    )
   }
 }
 

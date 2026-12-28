@@ -125,7 +125,9 @@ extension Import {
     receipt.pending.insert(store.rawValue)
     // Contacts and EventKit can still fail during preparation. They
     // persist the pending entry in a throwing hook just before commit.
-    if store == .photos { try JSON.write(receipt, to: handoff.receipt) }
+    if store == .photos {
+      try JSON.write(receipt, to: handoff.receipt)
+    }
 
     let plannedCount = plan.ids(for: store).count
     snapshot.stores[store]?.status = .writing

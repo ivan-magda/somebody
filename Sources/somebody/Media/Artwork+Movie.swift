@@ -47,7 +47,9 @@ extension Artwork {
     )
     try writer.start()
     defer {
-      if writer.status == .writing { writer.cancelWriting() }
+      if writer.status == .writing {
+        writer.cancelWriting()
+      }
     }
     writer.startSession(atSourceTime: .zero)
     guard let pool = receiver.pixelBufferPool else { throw Problem("Missing video buffer pool.") }

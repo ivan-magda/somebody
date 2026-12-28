@@ -72,7 +72,6 @@ extension Artwork {
 
     // Keep the entire date inside the square crop used for library thumbnails.
     let margin = (width - height * 0.92) / 2
-
     canvas.drawText(
       date,
       at: CGPoint(x: margin, y: height * 0.77),
@@ -80,7 +79,6 @@ extension Artwork {
       size: height * 0.175,
       color: color
     )
-
     canvas.drawText(
       hoursAndMinutes,
       at: CGPoint(x: margin, y: height * 0.67),
@@ -89,7 +87,6 @@ extension Artwork {
       color: color,
       font: "Menlo"
     )
-
     canvas.drawText(
       media.place?.name,
       at: CGPoint(x: margin + height * 0.24, y: height * 0.675),
@@ -97,7 +94,6 @@ extension Artwork {
       size: height * 0.05,
       color: color
     )
-
     canvas.drawText(
       media.title,
       at: CGPoint(x: margin, y: height * 0.085),

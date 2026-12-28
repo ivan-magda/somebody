@@ -41,7 +41,9 @@ enum PhotosStore {
       }
 
       let changes = await changes(to: asset, from: item)
-      if !changes.isEmpty { differences[item.id] = changes }
+      if !changes.isEmpty {
+        differences[item.id] = changes
+      }
     }
     return differences
   }
@@ -68,7 +70,9 @@ extension PhotosStore {
 
     request.creationDate = item.capturedAt
     request.isFavorite = item.favorite
-    if #available(iOS 27.3, *) { request.timeZone = zone }
+    if #available(iOS 27.3, *) {
+      request.timeZone = zone
+    }
     if let latitude = item.place?.latitude, let longitude = item.place?.longitude {
       request.location = CLLocation(
         coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
@@ -101,11 +105,18 @@ extension PhotosStore {
     }
 
     var changes: [String] = []
-    if asset.hasAdjustments { changes.append("content edited") }
-    if asset.pixelWidth == 0 || asset.pixelHeight == 0 { changes.append("invalid dimensions") }
-    if asset.creationDate != item.capturedAt { changes.append("capturedAt changed") }
-    if asset.isFavorite != item.favorite { changes.append("favorite changed") }
-    if !isSameLocation(asset.location, item.place) { changes.append("location changed") }
+    if asset.hasAdjustments {
+      changes.append("content edited")
+    }
+    if asset.pixelWidth == 0 || asset.pixelHeight == 0 {
+      changes.append("invalid dimensions")
+    }
+    changes += changedFields([
+      "capturedAt": asset.creationDate == item.capturedAt,
+      "favorite": asset.isFavorite == item.favorite,
+      "location": isSameLocation(asset.location, item.place),
+    ])
+    .map { "\($0) changed" }
 
     if item.isVideo {
       do {

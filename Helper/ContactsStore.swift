@@ -32,7 +32,9 @@ enum ContactsStore {
       }
 
       let changes = changes(to: contact, from: person)
-      if !changes.isEmpty { differences[person.id] = changes }
+      if !changes.isEmpty {
+        differences[person.id] = changes
+      }
     }
     return differences
   }
@@ -85,18 +87,17 @@ extension ContactsStore {
   private static func changes(to contact: CNContact, from person: Person) -> [String] {
     let phones = contact.phoneNumbers.map(\.value.stringValue)
     let emails = contact.emailAddresses.map { $0.value as String }
-    let checks = [
-      ("givenName", contact.givenName == person.givenName ?? ""),
-      ("familyName", contact.familyName == person.familyName ?? ""),
-      ("nickname", contact.nickname == person.nickname ?? ""),
-      ("organization", contact.organizationName == person.organization ?? ""),
-      ("phones", phones == person.phones ?? []),
-      ("emails", emails == person.emails ?? []),
-      ("avatar", contact.imageData == avatar(for: person)),
-    ]
-    return checks.compactMap { field, matches in
-      matches ? nil : "\(field) changed"
-    }
+
+    return changedFields([
+      "givenName": contact.givenName == person.givenName ?? "",
+      "familyName": contact.familyName == person.familyName ?? "",
+      "nickname": contact.nickname == person.nickname ?? "",
+      "organization": contact.organizationName == person.organization ?? "",
+      "phones": phones == person.phones ?? [],
+      "emails": emails == person.emails ?? [],
+      "avatar": contact.imageData == avatar(for: person),
+    ])
+    .map { "\($0) changed" }
   }
 }
 
