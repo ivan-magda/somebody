@@ -172,6 +172,23 @@ extension PlannerTests {
         let duplicate = Data(#"{"seed":0,"#.utf8) + data.dropFirst()
         #expect(throws: Problem.self) { try Profile.decode(duplicate) }
     }
+
+    @Test func rejectNonportableJSON() throws {
+        var input = profile
+        input.contacts = [Person(id: "one", givenName: #"A, } \"#, nickname: ",]")]
+        let data = try JSON.encode(input)
+        let text = try #require(String(data: data, encoding: .utf8))
+        _ = try Profile.decode(data)
+        for encoding in [String.Encoding.utf16LittleEndian, .utf32BigEndian] {
+            let encoded = try #require(text.data(using: encoding))
+            #expect(throws: Problem.self) { try Profile.decode(encoded) }
+        }
+        let objectComma = String(text.dropLast()) + ",\n }"
+        let arrayComma = text.replacingOccurrences(of: "}]", with: "},\t]")
+        for invalid in [objectComma, arrayComma] {
+            #expect(throws: Problem.self) { try Profile.decode(Data(invalid.utf8)) }
+        }
+    }
 }
 
 extension PlannerTests {

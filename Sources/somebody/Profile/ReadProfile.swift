@@ -15,6 +15,11 @@ extension Profile {
 
     static func decode(_ data: Data) throws -> Profile {
         guard data.count <= byteLimit else { throw Problem("profile", "maximum size is 2 MiB") }
+        // Foundation also auto-detects UTF-16/32. Even ASCII encoded that way
+        // can form valid UTF-8 bytes, but contains literal NULs, illegal in JSON.
+        guard !data.contains(0), String(data: data, encoding: .utf8) != nil else {
+            throw Problem("profile", "expected UTF-8 JSON")
+        }
         do {
             let profile = try JSON.decode(Profile.self, from: data)
             // Codable ignores misspelled optional properties. Compare the keys
@@ -22,7 +27,7 @@ extension Profile {
             let raw = try JSONSerialization.jsonObject(with: data)
             let shape = try JSONSerialization.jsonObject(with: JSON.encode(profile))
             let fields = try checkKeys(raw, shape, path: "profile")
-            guard keyCount(in: data) == fields else {
+            guard try keyCount(in: data) == fields else {
                 throw Problem("profile", "duplicate JSON property, use each key only once")
             }
             return profile
@@ -39,20 +44,25 @@ extension Profile {
         "profile" + path.map { key in key.intValue.map { "[\($0)]" } ?? ".\(key.stringValue)" }.joined()
     }
 
-    /// After JSON syntax validation, every unquoted colon denotes one key.
-    /// Foundation collapses duplicates before Decodable can inspect them.
-    private static func keyCount(in data: Data) -> Int {
+    /// Foundation collapses duplicate keys and accepts trailing commas. Scan
+    /// structural bytes only after decoding, when strings and escapes are valid.
+    private static func keyCount(in data: Data) throws -> Int {
         var count = 0
         var quoted = false
         var escaped = false
+        var afterComma = false
         for byte in data {
             if escaped { escaped = false; continue }
             switch byte {
             case 0x5c where quoted: escaped = true
             case 0x22: quoted.toggle()
             case 0x3a where !quoted: count += 1
+            case 0x20, 0x09, 0x0a, 0x0d: continue
+            case 0x5d, 0x7d:
+                if afterComma { throw Problem("profile", "remove the trailing comma") }
             default: break
             }
+            afterComma = !quoted && byte == 0x2c
         }
         return count
     }
