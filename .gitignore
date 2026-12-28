@@ -61,5 +61,6 @@ fastlane/Preview.html
 fastlane/screenshots/**/*.png
 fastlane/test_output
 
-# Personal workflow notes for this checkout
-/.agents/memory/private/
+# Local project memory and internal documentation
+/.agents/memory/
+/docs/

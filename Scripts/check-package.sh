@@ -21,7 +21,15 @@ test -s "$root/SimulatorAccess/PhotoAccess.xctestrun"
 codesign --verify --deep --strict "$root/SimulatorAccess/Debug-iphonesimulator/PhotoAccess-Runner.app"
 test -s "$root/skills/somebody/SKILL.md"
 test -s "$root/skills/somebody/references/profile.schema.json"
-test -s "$work/Somebody/README.md"
+test ! -e "$work/Somebody/docs"
+test ! -e "$work/Somebody/.agents"
+readme="$work/Somebody/README.md"
+cmp "$(dirname "$0")/../README.md" "$readme"
+sed -n 's/.*<img src="\([^"]*\)".*/\1/p' "$readme" > "$work/images"
+test -s "$work/images"
+while IFS= read -r image; do
+    test -s "$work/Somebody/$image"
+done < "$work/images"
 
 # plutil lists keys when a dictionary is extracted as raw text.
 manifest="$root/Assets/Manifest.json"

@@ -10,6 +10,12 @@ somebody install vanya
 
 Today Vanya and his friend Lyosha are taking the train from Vladivostok to Ussuriysk. Photos still has both timetables. Calendar shows only the new departure at 20:10. Reminders says to send Lyosha the new tickets. Look for the favorite video from an earlier trip to the safari park.
 
+<p>
+  <img src=".github/images/vanya-library.png" width="230" alt="Vanya’s camera roll with a favorite wildcat video, receipts and both timetables">
+  <img src=".github/images/vanya-appointment.png" width="230" alt="Calendar showing 20:10 in Vladivostok and 13:10 on the test iPhone">
+  <img src=".github/images/vanya-reminders.png" width="230" alt="Reminders to send the updated tickets and the forgotten video">
+</p>
+
 ## Install on a Mac
 
 Use an Apple Silicon Mac with full Xcode selected and an iPhone runtime installed in **Xcode → Settings → Components**. We tested with macOS 27.3.1, Xcode 27.3 and iOS 26.5. Open Xcode once to finish installing its components.
@@ -49,6 +55,11 @@ ln -s "$HOME/.local/libexec/somebody/skills/somebody" "$HOME/.agents/skills/some
 > $somebody Prepare a simulator with six short videos, one in January, May and September of both 2025 and 2026. Favorite two. Give five a location and leave one without GPS.
 
 > $somebody Create Maya, a bike courier in Kazan, and set up her simulator. Give her six months of Tuesday-to-Saturday shifts. Yesterday Pasha replaced a wheel for 1,750 rubles. She saved the receipt and his number. Tomorrow she wants to check the spokes.
+
+<p>
+  <img src=".github/images/six-clips.png" width="245" alt="Photos with six dated clips and two favorites">
+  <img src=".github/images/export.png" width="245" alt="VideoCompress checking a smaller copy of the January video">
+</p>
 
 **Claude Code**
 
