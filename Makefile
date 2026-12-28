@@ -33,14 +33,18 @@ test: build
 install: build
 	PREFIX="$(PREFIX)" "$(STAGE)/install.sh"
 
-README_IMAGES := vanya-library.png vanya-appointment.png vanya-reminders.png six-clips.png export.png
+DEMO_NAMES := minji vanya six export
+DEMO_FILES := $(foreach name,$(DEMO_NAMES),$(addprefix $(name)-,light.avif dark.avif light.jpg dark.jpg))
+DEMO_PROFILES := examples/minji.json examples/six-clips.json
+README_ASSETS := $(addprefix .github/demos/,$(DEMO_FILES)) $(DEMO_PROFILES)
 
 package: build
-	@mkdir -p "$(STAGE)/.github/images"
-	cp $(addprefix .github/images/,$(README_IMAGES)) "$(STAGE)/.github/images/"
+	@mkdir -p "$(STAGE)/.github/demos" "$(STAGE)/examples"
+	cp $(addprefix .github/demos/,$(DEMO_FILES)) "$(STAGE)/.github/demos/"
+	cp $(DEMO_PROFILES) "$(STAGE)/examples/"
 	COPYFILE_DISABLE=1 tar --exclude='.DS_Store' -czf "$(ARCHIVE)" -C .build \
 		Somebody/somebody Somebody/SomebodyHelper.app Somebody/Assets Somebody/skills \
 		Somebody/SimulatorAccess Somebody/install.sh Somebody/README.md Somebody/LICENSE \
-		$(addprefix Somebody/.github/images/,$(README_IMAGES))
+		$(addprefix Somebody/,$(README_ASSETS))
 	./Scripts/check-package.sh "$(ARCHIVE)"
 	shasum -a 256 "$(ARCHIVE)"

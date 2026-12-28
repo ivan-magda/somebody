@@ -5,7 +5,11 @@ description: Prepare and verify iOS Simulator test data on a Mac with the somebo
 
 # Somebody
 
-Use the installed `somebody` CLI from the current project. Leave the project untouched. The deliverable is a portable JSON profile and, unless the user asks for the file or plan only, a dedicated iPhone Simulator. Reply in the user's language.
+Use the `somebody` CLI from the current project directory. Leave the project untouched. The deliverable is a portable JSON profile and, unless the user asks for the file or plan only, a dedicated iPhone Simulator. Reply in the user's language.
+
+## First use
+
+Check `command -v somebody` before running the CLI. Reuse an existing installation. If it is missing on an Apple Silicon Mac with Homebrew, offer to run `brew install ivan-magda/tap/somebody`. With the user’s approval, install it, check `somebody --version` and continue the original request. If Homebrew is unavailable, point to the [source installation](https://github.com/ivan-magda/somebody#installation). Never install Homebrew or change the user’s shell configuration on their behalf.
 
 ## Interpret the request
 

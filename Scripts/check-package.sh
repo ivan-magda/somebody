@@ -32,10 +32,11 @@ fi
 
 readme="$work/Somebody/README.md"
 cmp "$(dirname "$0")/../README.md" "$readme"
-sed -n 's/.*<img src="\([^"]*\)".*/\1/p' "$readme" > "$work/images"
+sed -En 's/.*(src|srcset)="([^"]+)".*/\2/p' "$readme" > "$work/images"
 test -s "$work/images"
 while IFS= read -r image; do
     test -s "$work/Somebody/$image"
+    cmp "$(dirname "$0")/../$image" "$work/Somebody/$image"
 done < "$work/images"
 
 # plutil lists keys when a dictionary is extracted as raw text.
@@ -60,4 +61,8 @@ for kind in dataset persona; do
     test "$(plutil -extract status raw "$kind.json")" = valid
     test "$(plutil -extract summary.kind raw "$kind.json")" = "$kind"
 done
-echo "Packaged installer, media, helper signature and both skill examples passed"
+for demo in minji six-clips; do
+    "$command" validate "$work/Somebody/examples/$demo.json" --json > "$demo.json"
+    test "$(plutil -extract status raw "$demo.json")" = valid
+done
+echo "Packaged installer, media, helper signature, README demos and skill examples passed"

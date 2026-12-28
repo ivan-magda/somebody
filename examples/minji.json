@@ -1,0 +1,325 @@
+{
+  "version": 1,
+  "generator": 1,
+  "kind": "persona",
+  "id": "minji",
+  "name": "Minji",
+  "locale": "en_US",
+  "timeZone": "Europe/Istanbul",
+  "anchor": "2026-12-28",
+  "seed": 73,
+  "owner": "Minji Kim, a Korean photographer from Seoul",
+  "historyMonths": 12,
+  "contacts": [
+    {
+      "id": "friend",
+      "givenName": "Joon",
+      "familyName": "Park",
+      "phones": [
+        "+12025550104"
+      ],
+      "avatar": true
+    }
+  ],
+  "contactGroups": [
+    {
+      "id": "friends",
+      "count": 14,
+      "phonesPerContact": 1,
+      "avatar": true
+    }
+  ],
+  "events": [
+    {
+      "id": "today",
+      "title": "Flight home to Seoul",
+      "start": "2026-12-28T20:10",
+      "minutes": 180,
+      "contactIDs": [
+        "friend"
+      ]
+    },
+    {
+      "id": "series",
+      "title": "Review the contact sheets",
+      "start": "2026-01-02T11:00",
+      "minutes": 60,
+      "recurrence": {
+        "through": "2026-12-27",
+        "weekdays": [
+          5
+        ]
+      }
+    }
+  ],
+  "reminders": [
+    {
+      "id": "task0",
+      "title": "Pack the camera"
+    },
+    {
+      "id": "task1",
+      "title": "Send Joon my flight time"
+    },
+    {
+      "id": "task2",
+      "title": "Pick up prints in Seoul"
+    },
+    {
+      "id": "task3",
+      "title": "Call Mom after landing"
+    }
+  ],
+  "media": [
+    {
+      "id": "pic0",
+      "template": "bundled",
+      "asset": "locomotive.jpg",
+      "capturedAt": "2026-01-04T15:30",
+      "favorite": false
+    },
+    {
+      "id": "pic1",
+      "template": "bundled",
+      "asset": "yard.jpg",
+      "capturedAt": "2026-01-11T15:30",
+      "favorite": false
+    },
+    {
+      "id": "pic2",
+      "template": "bundled",
+      "asset": "ship.jpg",
+      "capturedAt": "2026-01-18T15:30",
+      "favorite": true
+    },
+    {
+      "id": "pic3",
+      "template": "bundled",
+      "asset": "terminal.jpg",
+      "capturedAt": "2026-02-04T15:30",
+      "favorite": false
+    },
+    {
+      "id": "pic4",
+      "template": "bundled",
+      "asset": "fountain.jpg",
+      "capturedAt": "2026-02-11T15:30",
+      "favorite": false
+    },
+    {
+      "id": "pic5",
+      "template": "bundled",
+      "asset": "quay.jpg",
+      "capturedAt": "2026-02-18T15:30",
+      "favorite": false
+    },
+    {
+      "id": "pic6",
+      "template": "bundled",
+      "asset": "wildcat.jpg",
+      "capturedAt": "2026-03-04T15:30",
+      "favorite": false
+    },
+    {
+      "id": "pic7",
+      "template": "bundled",
+      "asset": "train.mov",
+      "capturedAt": "2026-03-11T15:30",
+      "favorite": true
+    },
+    {
+      "id": "pic8",
+      "template": "bundled",
+      "asset": "starfish.jpg",
+      "capturedAt": "2026-03-18T15:30",
+      "favorite": false
+    },
+    {
+      "id": "pic9",
+      "template": "bundled",
+      "asset": "aquarium.jpg",
+      "capturedAt": "2026-04-04T15:30",
+      "favorite": false
+    },
+    {
+      "id": "pic10",
+      "template": "bundled",
+      "asset": "treetops.jpg",
+      "capturedAt": "2026-04-11T15:30",
+      "favorite": false
+    },
+    {
+      "id": "pic11",
+      "template": "bundled",
+      "asset": "park.jpg",
+      "capturedAt": "2026-04-18T15:30",
+      "favorite": false
+    },
+    {
+      "id": "pic12",
+      "template": "bundled",
+      "asset": "bay.jpg",
+      "capturedAt": "2026-05-04T15:30",
+      "favorite": true
+    },
+    {
+      "id": "pic13",
+      "template": "bundled",
+      "asset": "boardwalk.jpg",
+      "capturedAt": "2026-05-11T15:30",
+      "favorite": false
+    },
+    {
+      "id": "pic14",
+      "template": "bundled",
+      "asset": "ice.jpg",
+      "capturedAt": "2026-05-18T15:30",
+      "favorite": false
+    },
+    {
+      "id": "pic15",
+      "template": "bundled",
+      "asset": "rocks.jpg",
+      "capturedAt": "2026-06-04T15:30",
+      "favorite": false
+    },
+    {
+      "id": "pic16",
+      "template": "bundled",
+      "asset": "ponds.jpg",
+      "capturedAt": "2026-06-11T15:30",
+      "favorite": false
+    },
+    {
+      "id": "pic17",
+      "template": "bundled",
+      "asset": "cat.mov",
+      "capturedAt": "2026-06-18T15:30",
+      "favorite": true
+    },
+    {
+      "id": "pic18",
+      "template": "bundled",
+      "asset": "pebbles.jpg",
+      "capturedAt": "2026-07-04T15:30",
+      "favorite": false
+    },
+    {
+      "id": "pic19",
+      "template": "bundled",
+      "asset": "city.jpg",
+      "capturedAt": "2026-07-11T15:30",
+      "favorite": false
+    },
+    {
+      "id": "pic20",
+      "template": "bundled",
+      "asset": "wires.jpg",
+      "capturedAt": "2026-07-18T15:30",
+      "favorite": false
+    },
+    {
+      "id": "pic21",
+      "template": "bundled",
+      "asset": "night.jpg",
+      "capturedAt": "2026-08-04T15:30",
+      "favorite": false
+    },
+    {
+      "id": "pic22",
+      "template": "bundled",
+      "asset": "bridge.jpg",
+      "capturedAt": "2026-08-11T15:30",
+      "favorite": true
+    },
+    {
+      "id": "pic23",
+      "template": "bundled",
+      "asset": "lights.jpg",
+      "capturedAt": "2026-08-18T15:30",
+      "favorite": false
+    },
+    {
+      "id": "pic24",
+      "template": "bundled",
+      "asset": "shore.jpg",
+      "capturedAt": "2026-09-04T15:30",
+      "favorite": false
+    },
+    {
+      "id": "pic25",
+      "template": "bundled",
+      "asset": "cliffs.jpg",
+      "capturedAt": "2026-09-11T15:30",
+      "favorite": false
+    },
+    {
+      "id": "pic26",
+      "template": "bundled",
+      "asset": "cape.jpg",
+      "capturedAt": "2026-09-18T15:30",
+      "favorite": false
+    },
+    {
+      "id": "pic27",
+      "template": "bundled",
+      "asset": "ferry.jpg",
+      "capturedAt": "2026-10-04T15:30",
+      "favorite": true
+    },
+    {
+      "id": "pic28",
+      "template": "bundled",
+      "asset": "dome.jpg",
+      "capturedAt": "2026-10-11T15:30",
+      "favorite": false
+    },
+    {
+      "id": "pic29",
+      "template": "bundled",
+      "asset": "lotuses.jpg",
+      "capturedAt": "2026-10-18T15:30",
+      "favorite": false
+    },
+    {
+      "id": "coast0",
+      "template": "bundled",
+      "asset": "lighthouse.jpg",
+      "capturedAt": "2026-12-27T13:00"
+    },
+    {
+      "id": "coast1",
+      "template": "bundled",
+      "asset": "moon.jpg",
+      "capturedAt": "2026-12-27T14:00"
+    },
+    {
+      "id": "coast2",
+      "template": "bundled",
+      "asset": "beacon.jpg",
+      "capturedAt": "2026-12-27T15:00"
+    },
+    {
+      "id": "coast3",
+      "template": "bundled",
+      "asset": "cliffs.jpg",
+      "capturedAt": "2026-12-27T16:00"
+    },
+    {
+      "id": "flight0",
+      "template": "timetable",
+      "capturedAt": "2026-12-28T12:00",
+      "title": "Seoul",
+      "value": "18:40",
+      "detail": "Flight home"
+    },
+    {
+      "id": "flight1",
+      "template": "timetable",
+      "capturedAt": "2026-12-28T13:00",
+      "title": "Seoul",
+      "value": "20:10",
+      "detail": "Flight home"
+    }
+  ]
+}
