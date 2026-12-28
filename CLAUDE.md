@@ -42,6 +42,8 @@ Readability is a requirement for every change, including tests and command-line 
 - Use an isolated absolute `SOMEBODY_HOME` for QA. Keep it across retries and address each dedicated test iPhone by its recorded UDID.
 - Use public iOS APIs. Count only records owned by the profile. Preserve stock data, unrelated records and user edits.
 - Reconcile uncertain writes before attempting new ones.
+- `somebody install` creates its own iPhone and cannot use a clone. Each new one downloads about 650 MB on first boot, so reuse one QA iPhone per profile. Keep the profile file byte-identical across retries, because any edit, even formatting, creates another iPhone. Use `--new` or a fresh `SOMEBODY_HOME` only when the scenario needs a new device.
+- Do not boot a Simulator while two are already running.
 - After verification, remove only disposable fixtures created by the test run. Never erase or shut down unrelated devices.
 
 ## Skills
