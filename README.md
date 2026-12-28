@@ -25,7 +25,18 @@ I designed Somebody to work with AI coding agents from the start. You can ask yo
 
 Somebody requires an Apple Silicon Mac running macOS 26 or later. To create a simulator, select full Xcode as your active developer directory and install an iPhone runtime for iOS 26 or later in **Xcode → Settings → Components**.
 
-Choose one of the following ways to get started.
+### Set up with a coding agent
+
+Copy this into Codex or Claude Code.
+
+```text
+Set up Somebody from https://github.com/ivan-magda/somebody for this agent.
+Follow the README to install the CLI with Homebrew and the skill for this
+agent only. Reuse existing installations. Verify both and tell me if I
+need a new session. Don’t create a simulator or change my project.
+```
+
+To install it yourself, choose an option below.
 
 ### Homebrew
 
@@ -33,7 +44,7 @@ Choose one of the following ways to get started.
 brew install ivan-magda/tap/somebody
 ```
 
-### Codex or Claude Code
+### Install the skill with npx
 
 Install the [Somebody skill](skills/somebody/SKILL.md) for your user account with [npx skills](https://github.com/vercel-labs/skills). This requires Node.js.
 
@@ -277,6 +288,15 @@ Agent profiles and the bindings in `~/Library/Application Support/Somebody` are 
 Install SwiftLint with `brew install swiftlint`. Run `make format` to format Swift code and `make check` to run strict lint, Swift tests, the signed helper build and CLI checks.
 
 `make package` creates `.build/somebody-macos-arm64.tar.gz`, checks the unpacked installation and prints its SHA-256. To install from that archive, run `./install.sh` in the unpacked `Somebody` directory.
+
+<details>
+<summary>Publishing a release</summary>
+
+Update the CLI version in `Sources/somebody/CommandLine/CLI.swift` and `CFBundleShortVersionString` in `Helper/Info.plist`. Push the matching tag in the form `v1.2.3`. The [release workflow](https://github.com/ivan-magda/somebody/actions/workflows/release.yml) runs checks, builds the archive, publishes it with `SHA256SUMS` and updates the [Homebrew formula](https://github.com/ivan-magda/homebrew-tap/blob/main/Formula/somebody.rb).
+
+The tap job uses the `RELEASE_TOKEN` repository secret with **Contents: Read and write** on `ivan-magda/homebrew-tap`. If only that job fails, rerun failed jobs. To sync the latest release later, go to **Actions → Release → Run workflow** on `main` and uncheck the dry run option.
+
+</details>
 
 ## License
 

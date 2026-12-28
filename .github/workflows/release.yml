@@ -1,0 +1,81 @@
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Dry run (check the latest release without updating the tap)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  release:
+    if: github.event_name == 'push'
+    runs-on: xcode-27
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+        with:
+          xcode-version: '27.1'
+
+      - name: Check and package
+        run: |
+          if ! command -v swiftlint >/dev/null; then
+            brew install swiftlint
+          fi
+          Scripts/release.sh "$GITHUB_REF_NAME" "$RUNNER_TEMP/release"
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+        with:
+          subject-path: ${{ runner.temp }}/release/*.tar.gz
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/release"
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "Somebody ${GITHUB_REF_NAME#v}" --generate-notes \
+            ./*.tar.gz SHA256SUMS
+
+  homebrew:
+    needs: release
+    if: >-
+      always() && !cancelled() && github.repository == 'ivan-magda/somebody' &&
+      (needs.release.result == 'success' ||
+       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency: somebody-homebrew
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Sync the Homebrew formula
+        env:
+          GH_TOKEN: ${{ inputs.dry_run && github.token || secrets.RELEASE_TOKEN }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::error::Set RELEASE_TOKEN for the Homebrew tap and rerun this job."
+            exit 1
+          fi
+          python3 Scripts/update-homebrew.py
