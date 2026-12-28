@@ -109,15 +109,19 @@ extension Simulator {
     return Device(udid: udid, name: name, runtime: runtime.identifier, iOS: runtime.version)
   }
 
-  /// Boot the iPhone and bring its window to the front.
-  func open(_ device: Device) async throws {
+  func boot(_ device: Device) async throws {
     // A fresh guest Mac can spend more than five minutes on migration.
     try await Tool.simctl(
       ["bootstatus", device.id, "-b"],
       timeout: 600,
-      activity: "\(device.name) · waiting for iOS to finish starting"
+      activity: Console.isInteractive
+        ? "Starting iOS…"
+        : "\(device.name) · waiting for iOS to finish starting"
     )
+  }
 
+  /// Bring the iPhone's window to the front.
+  func show(_ device: Device) async throws {
     let deviceHub = developer.deletingLastPathComponent()
       .appendingPathComponent("Applications/DeviceHub.app")
     if FileManager.default.fileExists(atPath: deviceHub.path) {
@@ -152,15 +156,15 @@ extension Simulator {
 
   /// Never override a permission decision on an existing installation.
   func grantInitialAccess(_ stores: [Store], on device: Device) async {
-    // The iOS 26.5 Photos service still prompts after a simctl grant.
-    for store in stores where store != .photos {
+    // The helper checks the effective access even after a successful grant.
+    for store in stores {
       do {
         try await Tool.simctl(
           ["privacy", device.id, "grant", store.rawValue, bundleID],
           timeout: 20
         )
       } catch {
-        CLI.progress(
+        Console.log(
           "\(device.name) · Check the \(store.rawValue) prompt. \(error.localizedDescription)"
         )
       }

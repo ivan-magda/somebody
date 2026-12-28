@@ -85,6 +85,20 @@ struct Summary: Encodable {
     return lines.joined(separator: "\n")
   }
 
+  var mediaDescription: String? {
+    var parts: [String] = []
+    if generatedImages > 0 {
+      parts.append("Generated images: \(generatedImages)")
+    }
+    if testClips > 0 {
+      parts.append("Test clips: \(testClips)")
+    }
+    if bundledRecords > 0 {
+      parts.append("Bundled media: \(bundledRecords) (\(distinctOriginals) unique)")
+    }
+    return parts.isEmpty ? nil : parts.joined(separator: " · ")
+  }
+
   private static func dates(in plan: Plan) -> [Date] {
     plan.media.map(\.capturedAt)
       + plan.events.flatMap { [$0.start, $0.end] }

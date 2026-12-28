@@ -58,6 +58,8 @@ extension PhotosStore {
     let request = PHAssetCreationRequest.forAsset()
     let options = PHAssetResourceCreationOptions()
     options.originalFilename = item.filename
+    // This file belongs to the disposable handoff, never the catalog.
+    options.shouldMoveFile = true
     request.addResource(
       with: item.isVideo ? .video : .photo,
       fileURL: folder.appendingPathComponent(item.filename),
@@ -143,6 +145,7 @@ extension PhotosStore {
         kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
       ]
     )
+    output.alwaysCopiesSampleData = false
     guard reader.canAdd(output) else { throw Problem("cannot decode video") }
     let provider = reader.outputProvider(for: output)
     try reader.start()

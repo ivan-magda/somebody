@@ -157,6 +157,49 @@ extension RegistryTests {
     #expect(report.nextStep.hasSuffix(" --new"))
     #expect(!report.nextStep.contains("Settings"))
   }
+
+  @Test func stagedMediaMovesIntoOnlyTheNewRequest() throws {
+    // given
+    let files = FileManager.default
+    let home = temporaryURL()
+    let staging = home.appending(path: "prepared")
+    try files.createDirectory(at: staging, withIntermediateDirectories: true)
+    defer { try? files.removeItem(at: home) }
+    let photo = Data("fixture".utf8)
+    try photo.write(to: staging.appending(path: "photo.jpg"))
+    let handoff = Handoff(documents: home, run: UUID())
+
+    // when
+    try handoff.prepareFolder(movingFrom: staging)
+
+    // then
+    #expect(!files.fileExists(atPath: staging.path))
+    #expect(try Data(contentsOf: handoff.folder.appending(path: "photo.jpg")) == photo)
+  }
+
+  @Test func readySummaryNamesTheNextActionAndExplainsFirstImportOnly() throws {
+    // given
+    var report = try Report(Input(referenceProfile("dataset")))
+    report.device = Device(udid: UUID(), name: "Example", runtime: "test", iOS: "26.5")
+    report.stores["photos"]?.confirmed = 2
+    report.status = .ready
+
+    // when
+    report.finish(since: .now, recovery: .primary)
+
+    // then
+    #expect(report.description.contains("2 verified"))
+    #expect(report.description.contains("Test clips: 1"))
+    #expect(!report.description.contains("Bundled media"))
+    #expect(report.description.contains("Select Example in Xcode"))
+    #expect(!report.description.contains("CPU"))
+
+    // when
+    report.stagedMediaBytes = 100
+
+    // then
+    #expect(report.description.contains("CPU"))
+  }
 }
 
 // MARK: - Fixtures

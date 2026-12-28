@@ -33,7 +33,7 @@ somebody validate "$profile" --json > "$report"
 
 Require a successful exit and `status` of `valid`. Compare `summary` and the expanded `plan` with every explicit condition. Check `summary.counts`, `summary.mediaByMonth`, requested subgroups, links, exceptions and missing fields. Verify zero records in excluded stores. Convert UTC instants to `plan.timeZone` before grouping by local day. Check exact local date sets for repeats. For free time, merge the occupied intervals clipped to the requested window and compare every gap. Use local JSON tools for large results. Fix your own draft and revalidate if it differs. Preserve files supplied by the user.
 
-For a file-only request, give the validated path and expected results, then stop. Otherwise run the install and follow the same process through completion. Cold starts and permission prompts can take several minutes. Use a long enough tool timeout or track the background task. Relay any permission request on stderr with the device name while it is pending.
+For a file-only request, give the validated path and expected results, then stop. Otherwise run the install and follow the same process through completion. Cold starts and permission prompts can take several minutes. Use a long enough tool timeout or track the background task. Automatic Photos setup needs no user action. Only relay a permission request when the CLI explicitly asks for a choice, including the device name.
 
 ```sh
 somebody install "$profile" --json

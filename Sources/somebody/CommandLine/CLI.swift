@@ -52,10 +52,6 @@ enum CLI {
       exit(1)
     }
   }
-
-  static func progress(_ message: String) {
-    FileHandle.standardError.write(Data((message + "\n").utf8))
-  }
 }
 
 // MARK: - Commands
@@ -85,13 +81,31 @@ extension CLI {
     profilePath = file.path
 
     let input = try Input(file)
-    let report = await Installer(registry: registry, input: input, mode: command.mode).run()
+    let installer = Installer(registry: registry, input: input, mode: command.mode)
+    let report = await runUntilInterrupted(installer)
+    Console.clearStatus()
     if json {
       try printJSON(report)
     } else {
       print(report)
     }
     return report.status
+  }
+
+  /// Keep the CLI alive long enough to stop its UI test and helper on Ctrl-C.
+  private static func runUntilInterrupted(_ installer: sending Installer) async -> Report {
+    let installation = Task { await installer.run() }
+    let signalSources = [SIGINT, SIGTERM].map { number in
+      signal(number, SIG_IGN)
+      let source = DispatchSource.makeSignalSource(signal: number, queue: .global())
+      source.setEventHandler { installation.cancel() }
+      source.resume()
+      return source
+    }
+    defer {
+      for source in signalSources { source.cancel() }
+    }
+    return await installation.value
   }
 }
 
@@ -106,7 +120,7 @@ extension CLI {
   private static func report(_ error: any Error, profilePath: String?, json: Bool) {
     let message = error.localizedDescription
     guard json else {
-      progress(message)
+      Console.log(message)
       return
     }
 

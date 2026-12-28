@@ -3,6 +3,7 @@ included:
   - Tests
   - Package.swift
   - Helper
+  - SimulatorAccess
 
 disabled_rules:
   # swift-format decides these.

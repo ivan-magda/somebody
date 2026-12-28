@@ -107,10 +107,11 @@ extension Import {
   }
 
   private func promptMessage(for store: Store) -> String {
-    let request =
+    if store == .photos {
+      "Waiting for Photos. Setup may take a few minutes on a new iPhone."
+    } else {
       "Allow full \(store.rawValue) access in the Simulator to write and verify your records."
-    guard store == .photos else { return request }
-    return request + " A new iPhone may take several minutes to show this prompt."
+    }
   }
 }
 

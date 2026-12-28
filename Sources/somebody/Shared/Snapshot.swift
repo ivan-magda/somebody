@@ -42,6 +42,14 @@ struct Snapshot: Codable, Sendable {
     return hasTouchedStores ? .partial : .failed
   }
 
+  var isWaitingForPermission: Bool {
+    stores.values.contains { $0.status == .permission }
+  }
+
+  var isWaitingForPhotosPermission: Bool {
+    stores[.photos]?.status == .permission
+  }
+
   private var isEveryRecordVerified: Bool {
     let requested = stores.values.filter { $0.expected > 0 }
     return !requested.isEmpty

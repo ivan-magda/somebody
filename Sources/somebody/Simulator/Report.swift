@@ -96,6 +96,37 @@ extension Report {
 
 extension Report: CustomStringConvertible {
   var description: String {
+    if status == .ready, let device {
+      return readyDescription(device: device)
+    }
+    return detailedDescription
+  }
+
+  private func readyDescription(device: Device) -> String {
+    let confirmedCount = stores.values.reduce(0) { $0 + $1.confirmed }
+    let storeCounts = summary.stores.map { store in
+      "\(store.rawValue.capitalized) \(stores[store]?.confirmed ?? 0)"
+    }
+
+    var lines = [
+      "",
+      "Ready · \(confirmedCount) verified in \(Int(elapsedSeconds))s · Somebody \(version)",
+      storeCounts.joined(separator: " · "),
+      nextStep,
+      "iOS \(device.iOS) · UDID \(device.id)",
+      "Profile: \(profilePath)",
+    ]
+    if let media = summary.mediaDescription {
+      lines.append(media)
+    }
+    if stagedMediaBytes > 0 {
+      lines.append("iOS may use extra CPU for a few minutes while Photos analyzes new media.")
+    }
+    lines += warnings
+    return lines.joined(separator: "\n")
+  }
+
+  private var detailedDescription: String {
     var lines = ["\(status.rawValue) · Somebody \(version)", "Profile: \(profilePath)"]
     if let device {
       lines.append("\(device.label) · iOS \(device.iOS)")
@@ -107,13 +138,9 @@ extension Report: CustomStringConvertible {
       lines.append("\(store.rawValue): \(count) confirmed (\(report.status.rawValue))")
     }
 
-    if summary.images + summary.videos > 0 {
-      lines.append(
-        "Planned: \(summary.generatedImages) generated images, \(summary.testClips) test clips, "
-          + "\(summary.bundledRecords) bundled records from \(summary.distinctOriginals) originals"
-      )
+    if let media = summary.mediaDescription {
+      lines.append("Planned " + media.lowercased())
     }
-
     lines += warnings + errors
     lines.append(nextStep)
     return lines.joined(separator: "\n")

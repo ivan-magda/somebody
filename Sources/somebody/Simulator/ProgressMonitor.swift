@@ -3,7 +3,7 @@ import Foundation
 /// Follows the helper's progress file until the import finishes, fails or stalls.
 struct ProgressMonitor {
   private static let pollInterval = Duration.milliseconds(150)
-  private static let reminderInterval = Duration.seconds(60)
+  private static let permissionPollInterval = Duration.milliseconds(400)
   private static let stepLimit = 180
 
   let handoff: Handoff
@@ -24,20 +24,28 @@ struct ProgressMonitor {
     self.permissionLimit = permissionLimit
   }
 
-  mutating func waitForCompletion() async throws -> Snapshot {
+  /// Report every new permission prompt, and whether it is the one for Photos.
+  mutating func waitForCompletion(
+    onPrompt: (_ isForPhotos: Bool) -> Void
+  ) async throws -> Snapshot {
     stepStart = .now
     defer { finishStep() }
 
     while true {
       try checkFailure()
       if let snapshot = try readSnapshot() {
-        if snapshot.message != message { startStep(snapshot) }
+        if snapshot.message != message {
+          startStep(snapshot)
+          if isWaitingForPermission { onPrompt(snapshot.isWaitingForPhotosPermission) }
+        }
         if snapshot.done { return snapshot }
       }
 
       try checkTimeLimit()
       remindAboutPermission()
-      try await Task.sleep(for: Self.pollInterval)
+      try await Task.sleep(
+        for: isWaitingForPermission ? Self.permissionPollInterval : Self.pollInterval
+      )
     }
   }
 }
@@ -64,10 +72,14 @@ extension ProgressMonitor {
   private mutating func startStep(_ snapshot: Snapshot) {
     finishStep()
     message = snapshot.message
-    isWaitingForPermission = snapshot.stores.values.contains { $0.status == .permission }
+    isWaitingForPermission = snapshot.isWaitingForPermission
     stepStart = .now
-    nextReminder = stepStart + Self.reminderInterval
-    CLI.progress("\(device.name) · \(message)")
+    nextReminder = stepStart + Console.updateInterval
+
+    let isWriting = snapshot.stores.values.contains { $0.status == .writing }
+    if isWriting && !isWaitingForPermission {
+      Console.updateStatus(message)
+    }
   }
 
   private mutating func finishStep() {
@@ -93,7 +105,7 @@ extension ProgressMonitor {
     guard isWaitingForPermission, ContinuousClock.now >= nextReminder else { return }
 
     let elapsed = Int(stepStart.duration(to: .now).seconds)
-    CLI.progress("\(device.name) · still waiting after \(elapsed)s. \(message)")
-    nextReminder = .now + Self.reminderInterval
+    Console.updateStatus("Waiting for iOS access · \(elapsed)s · \(device.name)")
+    nextReminder = .now + Console.updateInterval
   }
 }

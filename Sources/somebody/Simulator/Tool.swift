@@ -2,9 +2,9 @@ import Foundation
 
 /// Runs Xcode's command-line tools without a shell.
 enum Tool {
-  private static let pollInterval = Duration.milliseconds(40)
+  private static let quickPollInterval = Duration.milliseconds(20)
+  private static let pollInterval = Duration.milliseconds(200)
   private static let terminationGrace = Duration.milliseconds(300)
-  private static let activityInterval = Duration.seconds(60)
   private static let maxErrorLength = 1500
 
   /// Return the trimmed standard output, or throw what the tool wrote to stderr.
@@ -37,6 +37,7 @@ enum Tool {
     process.standardInput = FileHandle.nullDevice
     process.standardOutput = output
     process.standardError = errors
+    try Task.checkCancellation()
     try process.run()
 
     let label = arguments.prefix(2).joined(separator: " ")
@@ -80,7 +81,7 @@ extension Tool {
   ) async throws {
     let start = ContinuousClock.now
     let deadline = start + .seconds(timeout)
-    var nextUpdate = start + activityInterval
+    var nextUpdate = start + Console.updateInterval
 
     while process.isRunning {
       guard ContinuousClock.now < deadline else {
@@ -88,10 +89,12 @@ extension Tool {
       }
 
       if let activity, ContinuousClock.now >= nextUpdate {
-        CLI.progress("\(activity) · \(Int(start.duration(to: .now).seconds))s elapsed")
-        nextUpdate = .now + activityInterval
+        Console.updateStatus("\(Int(start.duration(to: .now).seconds))s · \(activity)")
+        nextUpdate = .now + Console.updateInterval
       }
-      try await Task.sleep(for: pollInterval)
+      // Most commands finish at once. Only the long ones deserve a slower pace.
+      let isJustStarted = start.duration(to: .now) < .seconds(1)
+      try await Task.sleep(for: isJustStarted ? quickPollInterval : pollInterval)
     }
   }
 
@@ -99,7 +102,8 @@ extension Tool {
     guard process.isRunning else { return }
 
     process.terminate()
-    try? await Task.sleep(for: terminationGrace)
+    // A cancelled task cannot sleep. A new one still gives the process its time.
+    await Task { try? await Task.sleep(for: terminationGrace) }.value
     if process.isRunning {
       kill(process.processIdentifier, SIGKILL)
     }

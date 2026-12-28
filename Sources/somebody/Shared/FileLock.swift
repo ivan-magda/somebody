@@ -21,6 +21,15 @@ final class FileLock {
     self.descriptor = descriptor
   }
 
+  /// A killed host releases the advisory lock even if its request file remains.
+  static func isHeld(at url: URL) -> Bool {
+    let descriptor = open(url.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW)
+    guard descriptor >= 0 else { return false }
+    defer { close(descriptor) }
+
+    return flock(descriptor, LOCK_SH | LOCK_NB) != 0 && errno == EWOULDBLOCK
+  }
+
   deinit {
     close(descriptor)
   }

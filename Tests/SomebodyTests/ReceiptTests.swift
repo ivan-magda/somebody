@@ -134,6 +134,13 @@ struct ReceiptTests {
     try Data().write(to: handoff.request)
 
     // then
+    #expect(throws: Problem.self) { try handoff.requireActive(before: nil, store: .photos) }
+
+    // when
+    let requestLock = try FileLock(at: handoff.request)
+    defer { withExtendedLifetime(requestLock) {} }
+
+    // then
     #expect(throws: Never.self) { try handoff.requireActive(before: nil, store: .photos) }
     #expect(throws: Never.self) {
       try handoff.requireActive(before: .now + .seconds(10), store: .contacts)
