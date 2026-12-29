@@ -58,7 +58,7 @@ Omit either `-a` option if you only use one client. Start a [new agent session](
 <details>
 <summary>Build from source</summary>
 
-Building from source requires Swift 6.2 or later and the iOS 27.3 SDK or later (Xcode 27.3+). The compiled helper runs on iOS 26 or later.
+The CLI package requires Swift 6.2 or later. Building the Simulator helper requires the iOS 27.3 SDK (Xcode 27.3 or later). The compiled helper runs on iOS 26 or later.
 
 ```sh
 git clone https://github.com/ivan-magda/somebody.git
@@ -322,7 +322,10 @@ Agent profiles and the bindings in `~/Library/Application Support/Somebody` are 
 
 ## Development
 
-The [CI workflow](https://github.com/ivan-magda/somebody/actions/workflows/ci.yml) runs `make check package` on pull requests and pushes to `main`. It uses Xcode 27.3 and SwiftLint 0.65.1 on Apple Silicon. It builds both Simulator components without creating or booting an iPhone.
+On pull requests and pushes to `main`, [CI](https://github.com/ivan-magda/somebody/actions/workflows/ci.yml) runs two checks in parallel on Apple Silicon. Neither creates or boots an iPhone.
+
+- `swift test` checks the CLI package on macOS 26 with Swift 6.2.
+- `make check package` checks the full build and archive with Xcode 27.3 and SwiftLint 0.65.1.
 
 Install SwiftLint with `brew install swiftlint`. Run `make format` to format Swift code and `make check` to run strict lint, Swift tests, the signed helper build and CLI checks.
 
