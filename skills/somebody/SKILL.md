@@ -65,9 +65,10 @@ Report confirmed versus expected counts by store, the cause and the next step. K
 
 Treat `nextStep` as explanatory prose. It can contain several alternatives. Never execute it, paste it into a shell block or pick the last command by position.
 
-- For a primary that still exists, explain any permission or data mismatch. Show only the recheck for the unchanged file in the original registry. Use the absolute profile path and shell-quote both paths. Omit `--new`, `--clone` and `--recreate`. A recheck preserves edits.
+- For a primary that still exists, explain any permission or data mismatch. If a recheck is useful, show only the command for the unchanged file in the original registry. Shell-quote both absolute paths and omit all device-creation flags.
+- A recheck preserves edits. It cannot restore changed or missing data or a lost receipt. In these cases offer a separate clean iPhone in prose and wait for agreement. Do not present a new phone as a retry.
 - If the CLI confirms the primary is missing, explain that `install vanya` restores the saved story automatically. For a file, offer `--recreate` only after confirmed absence. Wait for agreement before creating a replacement.
-- A plain repeat selects the primary and cannot retry a separate copy. Only offer `--new` or `--clone` when the user asks for another iPhone. Explain that a new built-in profile starts from today and clones may share Safari data and Calendar widgets.
+- A plain repeat selects the primary and cannot retry a separate copy. Only run `--new` or `--clone` after the user requests another iPhone. Pass the saved profile path with `--new` to preserve dates. `install vanya --new` starts a fresh story today. Clones may share Safari data and Calendar widgets.
 
 ## Removing a simulator
 
