@@ -55,15 +55,18 @@ extension Simulator {
     let runtimes: [Runtime]
   }
 
-  private struct DeviceListing: Decodable {
+  struct DeviceListing: Decodable {
     let devices: [String: [ListedDevice]]
   }
 
-  private struct ListedDevice: Decodable {
+  struct ListedDevice: Decodable {
     let name: String
     let udid: UUID
     let isAvailable: Bool
     let state: String?
+    let deviceTypeIdentifier: String?
+    let dataPath: String?
+    let lastUsedAt: String?
   }
 
   /// Some versions of simctl return both sections in one call. A fallback
@@ -144,6 +147,22 @@ extension Simulator {
       throw Problem("simctl create did not return a UDID")
     }
     return Device(udid: udid, name: name, runtime: runtime.identifier, iOS: runtime.version)
+  }
+
+  func clone(_ template: Device, named name: String) async throws -> Device {
+    do {
+      let output = try await Tool.simctlOutput(["clone", template.id, name])
+      guard let udid = UUID(uuidString: output), udid != template.udid else {
+        throw Problem("simctl clone did not return a new UDID")
+      }
+
+      return Device(udid: udid, name: name, runtime: template.runtime, iOS: template.iOS)
+    } catch {
+      throw Problem(
+        "Could not confirm the copy of template \(template.id). "
+          + "Check Device Hub for “\(name)” before retrying. \(error.localizedDescription)"
+      )
+    }
   }
 
   func boot(_ device: Device) async throws {

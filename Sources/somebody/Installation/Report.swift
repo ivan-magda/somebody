@@ -9,6 +9,7 @@ struct Report: Encodable {
   let summary: Summary
 
   var device: Device?
+  var templateUDID: UUID?
   var deviceTimeZone: String?
   var stores: [String: StoreReport]
   var errors: [String] = []
@@ -74,9 +75,12 @@ extension Report {
     }
 
     switch recovery {
-    case .copy:
+    case .copy(.fresh):
       return "This copy is separate. The primary is unchanged. "
         + "Start another copy with \(retry) --new"
+    case .copy(.clone):
+      return "The primary is unchanged. Use --new for a fresh iPhone. "
+        + "To request another clone, run \(retry) --clone"
     case .recreate:
       return "To create a replacement primary from these dates, run \(retry) --recreate"
     case .primary:
@@ -106,10 +110,15 @@ extension Report {
 
 extension Report: CustomStringConvertible {
   var description: String {
+    let text: String
     if status == .ready, let device {
-      return readyDescription(device: device)
+      text = readyDescription(device: device)
+    } else {
+      text = detailedDescription
     }
-    return detailedDescription
+
+    guard let templateUDID else { return text }
+    return text + "\nTemplate UDID: \(templateUDID.uuidString)"
   }
 
   private func readyDescription(device: Device) -> String {

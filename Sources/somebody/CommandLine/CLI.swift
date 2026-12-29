@@ -9,7 +9,7 @@ enum CLI {
     Somebody \(version) — an iOS Simulator somebody has already lived in.
 
     somebody validate PROFILE.json [--json]
-    somebody install \(names)|PROFILE.json [--new | --recreate] [--json]
+    somebody install \(names)|PROFILE.json [--new | --clone | --recreate] [--json]
     somebody delete \(names)|PROFILE.json [--yes] [--json]
     somebody --version
 
@@ -19,6 +19,8 @@ enum CLI {
     delete     Permanently delete the primary iPhone and all its data. Keep the profile and copies.
     --yes      Confirm deletion without prompting. Required for delete --json.
     --new      Create a separate copy, keeping the primary iPhone intact.
+    --clone    Experimental. Create a copy from a shared Simulator template.
+               Safari data may be shared. Calendar widgets may show another clone’s events.
     --recreate Replace a missing primary only after verifying its absence.
     --json     Write one JSON result to stdout and progress to stderr.
 

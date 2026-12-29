@@ -4,14 +4,15 @@ struct Installation: Codable {
   let binding: InstallationBinding
   var device: Device
   var initialized = false
+  var templateUDID: UUID?
 }
 
 /// Remembers on the Mac which iPhone belongs to which profile.
 ///
 /// Host identity is content-based. Apple IDs remain in the helper's container.
-/// Independent copies never change either the primary or the saved profile.
+/// Copies never change either the primary or the saved profile.
 struct Registry {
-  private let folder: URL
+  let folder: URL
   private let files = FileManager.default
 
   static var home: URL {
@@ -109,7 +110,7 @@ extension Registry {
     let lock = try FileLock(at: file("\(profile.rawValue).lock"))
     defer { lock.unlock() }
 
-    if mode != .copy, let saved = try savedProfile(profile) {
+    if !mode.isCopy, let saved = try savedProfile(profile) {
       return saved
     }
 
@@ -118,7 +119,7 @@ extension Registry {
     let url = profileURL(profile, id: primary.file)
     try data.write(to: url, options: .withoutOverwriting)
 
-    if mode != .copy {
+    if !mode.isCopy {
       try JSON.write(primary, to: pointer(for: profile))
     }
     return try ProfileFile(url)

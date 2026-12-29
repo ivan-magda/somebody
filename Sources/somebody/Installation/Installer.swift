@@ -14,7 +14,16 @@ struct Installer {
     let start = ContinuousClock.now
     var report = Report(input)
     // The mode to suggest if this run fails. It changes as the run progresses.
-    var recovery: InstallMode = mode == .copy ? .copy : .primary
+    var recovery: InstallMode = mode.isCopy ? mode : .primary
+
+    if mode.usesClone {
+      let warning =
+        "Experimental --clone: Clones may share Safari data. "
+        + "Calendar widgets may show another clone’s events. "
+        + "Use --new for a fresh iPhone."
+      Console.log(warning)
+      report.warnings.append(warning)
+    }
 
     do {
       let lock = try registry.lock(input.digest)
@@ -27,6 +36,8 @@ struct Installer {
         report: &report,
         recovery: &recovery
       )
+
+      try Task.checkCancellation()
       try await importRecords(
         to: installation,
         isNew: isNew,

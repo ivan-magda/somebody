@@ -7,7 +7,7 @@ extension Installer {
     report: inout Report,
     recovery: inout InstallMode
   ) async throws -> (Installation, isNew: Bool) {
-    if mode != .copy {
+    if !mode.isCopy {
       if let primary = try registry.primary(input.digest) {
         report.device = primary.device
         if let existing = try await existingInstallation(primary, on: simulator) {
@@ -62,13 +62,26 @@ extension Installer {
   ) async throws -> Installation {
     let token = UUID()
     let name = "Somebody · \(input.plan.name) · \(token.uuidString.prefix(6))"
-    Console.updateStatus("Creating a dedicated iPhone…")
-    let device = try await simulator.create(named: name)
+    let device: Device
+    if mode.usesClone {
+      let cache = TemplateCache(home: registry.folder)
+      let copy = try await cache.clone(named: name, on: simulator)
+      device = copy.device
+      report.templateUDID = copy.templateUDID
+    } else {
+      Console.updateStatus("Creating a dedicated iPhone…")
+      device = try await simulator.create(named: name)
+    }
+
     report.device = device
 
     let binding = InstallationBinding(udid: device.udid, token: token, digest: input.digest)
-    let installation = Installation(binding: binding, device: device)
-    try registry.save(installation, new: mode == .copy)
+    let installation = Installation(
+      binding: binding,
+      device: device,
+      templateUDID: report.templateUDID
+    )
+    try registry.save(installation, new: mode.isCopy)
     return installation
   }
 }

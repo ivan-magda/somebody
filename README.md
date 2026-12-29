@@ -209,6 +209,18 @@ VideoCompress reads a video from Vanya’s safari park trip through Photos. In t
 
 `--new` leaves the original iPhone intact. With the built-in `vanya` argument, it starts the story today in Vladivostok. To keep the original dates, use `--new` with the JSON file at the path printed after installation.
 
+### Experimental cloning
+
+```sh
+somebody install vanya --clone
+```
+
+**Clones can share data.** On iOS 27.3, Safari shared cookies and site storage between clones. The Calendar widget briefly showed another clone’s event and reminder. Use `--new` when you need isolation, and keep sensitive data out of clones.
+
+Like `--new`, each `--clone` creates a separate iPhone and leaves the primary untouched. It uses a shared Simulator template matching the model and iOS runtime build. The first run prepares the template and can take several minutes. Later runs may start faster and download less. Somebody installs the profile only on the copy. If downloads do not settle within five minutes after boot, retry `--clone` to continue preparing the same template. The CLI never switches to `--new` automatically.
+
+Somebody keeps at most two templates per registry. Leave them shut down. To free a slot in Device Hub, remove all copies that depend on a template before removing the template itself. Deleting it first can lose app data on those copies. Find the template UDID in the install output or the `templateUDID` field of the JSON result. The registry also records it in `copy-<UDID>.json` for each clone. Somebody never deletes templates automatically.
+
 ### Delete an iPhone
 
 **Deletion removes the entire primary iPhone, including apps and data you added.** Check the device name and UDID before confirming.
@@ -219,7 +231,7 @@ somebody delete vanya
 
 For a custom profile, pass the original file path, for example `somebody delete examples/minji.json`. If you set `SOMEBODY_HOME` during installation, use the same directory here.
 
-The JSON file and separate `--new` copies stay intact. To remove a copy, match its UDID in **Xcode → Open Developer Tool → Device Hub**.
+The JSON file and separate `--new` and `--clone` copies stay intact. To remove a copy, match its UDID in **Xcode → Open Developer Tool → Device Hub**.
 
 ## Documentation
 
@@ -252,7 +264,7 @@ The helper checks iOS library properties. EXIF and QuickTime tags can differ. iO
 - If you denied access, open **Settings → Apps → Somebody** on the named iPhone, grant the missing permission and repeat the original install command. With limited Photos access, keep all imported items visible to the helper.
 - Sort Photos by date captured. Photos may use extra CPU for a few minutes after import. Calendar displays events in the iPhone’s time zone. Vanya’s 20:10 train in Vladivostok appears at 13:10 in Moscow.
 - If the first install was interrupted, repeat the original command. Somebody checks for records it may already have written. It never replaces an unavailable iPhone.
-- If a `--new` copy failed, you can’t resume it. Use the reported profile with `--new` to start another copy.
+- If a `--new` or `--clone` copy failed, you can’t resume it. Use the reported profile with `--new` for a fresh iPhone or `--clone` for another experimental copy.
 
 </details>
 

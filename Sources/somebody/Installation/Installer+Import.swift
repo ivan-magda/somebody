@@ -206,7 +206,7 @@ extension Installer {
   private func markInitialized(_ installation: Installation) throws {
     var initializedInstallation = installation
     initializedInstallation.initialized = true
-    try registry.save(initializedInstallation, new: mode == .copy)
+    try registry.save(initializedInstallation, new: mode.isCopy)
   }
 
   private func verifiedHandoff(
