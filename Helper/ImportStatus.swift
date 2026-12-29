@@ -14,7 +14,7 @@ struct ImportStatus: View {
       Section {
         ForEach(Store.allCases, id: \.rawValue) { store in
           if let report = snapshot.stores[store], report.status != .skipped {
-            StoreRow(store: store, report: report)
+            StoreRow(store: store, report: report, isLive: true)
           }
         }
       } footer: {
@@ -71,13 +71,8 @@ struct ImportStatus: View {
     }
     Text("See the report on your Mac for affected records and next steps.")
 
-    if isAccessDenied, let settings = URL(string: UIApplication.openSettingsURLString) {
-      VStack(alignment: .leading, spacing: 6) {
-        Link("Review access in Settings", destination: settings)
-        Text("If Settings opens on the main screen, choose Apps → Somebody.")
-          .font(.footnote)
-          .foregroundStyle(.secondary)
-      }
+    if isAccessDenied {
+      AccessSettingsLink()
     }
   }
 
@@ -86,11 +81,27 @@ struct ImportStatus: View {
   }
 }
 
+// MARK: - Permission recovery
+
+struct AccessSettingsLink: View {
+  var body: some View {
+    if let settings = URL(string: UIApplication.openSettingsURLString) {
+      VStack(alignment: .leading, spacing: 6) {
+        Link("Review access in Settings", destination: settings)
+        Text("If Settings opens on the main screen, choose Apps → Somebody.")
+          .font(.footnote)
+          .foregroundStyle(.secondary)
+      }
+    }
+  }
+}
+
 // MARK: - Store
 
-private struct StoreRow: View {
+struct StoreRow: View {
   let store: Store
   let report: StoreReport
+  let isLive: Bool
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -104,7 +115,7 @@ private struct StoreRow: View {
 
         Spacer()
 
-        if isInProgress {
+        if isLive && isInProgress {
           ProgressView()
             .controlSize(.small)
         }
@@ -114,13 +125,24 @@ private struct StoreRow: View {
           .accessibilityLabel("\(report.confirmed) of \(report.expected) verified")
       }
 
-      if let problem = report.errors.first {
+      if let problem = isLive ? report.errors.first : statusDetail {
         Text(problem)
           .font(.footnote)
           .foregroundStyle(.secondary)
       }
     }
     .padding(.vertical, 5)
+  }
+
+  private var statusDetail: String? {
+    switch report.status {
+    case .verified, .skipped: nil
+    case .changed: "Records changed or missing"
+    case .denied: "Access denied"
+    case .permission: "Access not confirmed"
+    case .uncertain: "Could not verify these records"
+    default: "Not fully checked"
+    }
   }
 
   private var isInProgress: Bool {

@@ -6,6 +6,8 @@ import SwiftUI
 
 @main
 struct SomebodyHelper: App {
+  @Environment(\.scenePhase) private var scenePhase
+  @State private var lastRun: LastRun?
   @State private var snapshot: Snapshot?
   @State private var name = ""
   @State private var detail = ""
@@ -18,11 +20,18 @@ struct SomebodyHelper: App {
         content
       }
       .task { await start() }
+      .onChange(of: scenePhase) { _, phase in
+        if phase == .active {
+          loadLastRun()
+        }
+      }
     }
   }
 
   @ViewBuilder private var content: some View {
-    if let error {
+    if let lastRun {
+      LastRunView(record: lastRun)
+    } else if let error {
       ContentUnavailableView(
         "Installation stopped",
         systemImage: "exclamationmark.triangle",
@@ -34,9 +43,11 @@ struct SomebodyHelper: App {
       ProgressView("Starting Somebody")
     } else {
       ContentUnavailableView(
-        "Start on your Mac",
+        "About Somebody",
         systemImage: "macbook.and.iphone",
-        description: Text("Run somebody install in Terminal with a profile to check this iPhone.")
+        description: Text(
+          "Somebody adds and checks test records on this iPhone. No result is saved here. Check the report on your Mac."
+        )
       )
     }
   }
@@ -46,8 +57,20 @@ struct SomebodyHelper: App {
     CommandLine.arguments.last.flatMap(UUID.init(uuidString:))
   }
 
+  private func loadLastRun() {
+    let record = try? JSON.read(LastRun.self, at: LastRun.file(in: .documentsDirectory))
+    if let runID {
+      guard record?.runID == runID, record?.outcome != nil else { return }
+    }
+    lastRun = record
+  }
+
   private func start() async {
-    guard !hasStarted, let runID else { return }
+    guard let runID else {
+      loadLastRun()
+      return
+    }
+    guard !hasStarted else { return }
     hasStarted = true
 
     let handoff = Handoff(documents: .documentsDirectory, run: runID)

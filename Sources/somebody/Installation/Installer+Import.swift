@@ -35,13 +35,10 @@ extension Installer {
       grantsAccess: isAutomatic
     )
 
-    let entry = RegistryEntry(installation: installation, isCopy: mode.isCopy)
-    if let registered = try? registry.current(entry),
-      (try? registered.installation.checkDeletionTarget(installation.device)) != nil
-    {
-      report.removal = Removal(entry: registered, home: registry.folder)
-    }
+    report.saveCheck(handoff, isCopy: mode.isCopy, finished: false)
+    defer { report.saveCheck(handoff, isCopy: mode.isCopy, finished: true) }
 
+    report.removal = removal(for: installation)
     progress.waitForMedia()
     report.stagedMediaBytes = try await stagedMediaBytes
     report.observe(Snapshot(plan: input.plan, receipt: receipt))
@@ -59,12 +56,23 @@ extension Installer {
 
     let assistant = PermissionAssistant(
       simulator: simulator,
-      device: installation.device,
+      device: device,
       handoff: handoff,
       isAutomatic: isAutomatic,
       progress: progress
     )
     try await launchHelper(receipt: receipt, assistant: assistant, report: &report)
+  }
+
+  private func removal(for installation: Installation) -> Removal? {
+    let entry = RegistryEntry(installation: installation, isCopy: mode.isCopy)
+    guard let registered = try? registry.current(entry),
+      (try? registered.installation.checkDeletionTarget(installation.device)) != nil
+    else {
+      return nil
+    }
+
+    return Removal(entry: registered, home: registry.folder)
   }
 
   private func boot(_ device: Device, isNew: Bool, on simulator: Simulator) async throws -> Double {
