@@ -11,12 +11,14 @@ enum CLI {
     somebody validate PROFILE.json [--json]
     somebody install \(names)|PROFILE.json [--new | --clone | --recreate] [--json]
     somebody delete \(names)|PROFILE.json [--yes] [--json]
+    somebody list [--json]
     somebody delete --udid UUID [--yes] [--json]
     somebody --version
 
     validate   Expand the profile locally without contacting Simulator.
     install    Open a dedicated iPhone and verify its records.
                Built-in profiles automatically replace a deleted iPhone.
+    list       Show registered iPhones and removal commands in the current SOMEBODY_HOME.
     delete     Delete the primary iPhone for a profile, including all apps and data.
     --udid     Select one registered iPhone by full UDID, including a copy.
     --yes      Confirm deletion without prompting. Required for delete --json.
@@ -48,6 +50,13 @@ enum CLI {
       case .validate(let file):
         profilePath = file.path
         try validate(file, json: json)
+      case .list:
+        let listing = try DeviceList(home: Registry.home)
+        if json {
+          try printJSON(listing)
+        } else {
+          print(listing)
+        }
       case .delete(let target, let skipConfirmation):
         if case .profile(let source) = target {
           profilePath = source.fileURL?.path

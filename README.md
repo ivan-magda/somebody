@@ -221,6 +221,12 @@ Like `--new`, each `--clone` creates a separate iPhone and leaves the primary un
 
 Somebody keeps at most two templates per registry. Leave them shut down. To free a slot in Device Hub, remove all copies that depend on a template before removing the template itself. Deleting it first can lose app data on those copies. Find the template UDID in the install output or the `templateUDID` field of the JSON result. The registry also records it in `copy-<UDID>.json` for each clone. Somebody never deletes templates automatically.
 
+### Find a registered iPhone
+
+Run `somebody list` for names, full UDIDs, primary or copy status and removal commands. Use `somebody list --json` for `stateDirectory` and `devices` with each `device`, `kind` and optional `removal`.
+
+This reads the current registry without starting Simulator or checking whether the iPhones still exist. If you set `SOMEBODY_HOME` during installation, use the same directory. Templates are excluded.
+
 ### Delete an iPhone
 
 **Deletion removes the entire selected iPhone, including apps and data you added.** Check the device name and UDID before confirming.

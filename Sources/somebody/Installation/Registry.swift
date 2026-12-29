@@ -22,8 +22,12 @@ struct Registry {
     return URL.applicationSupportDirectory.appendingPathComponent("Somebody")
   }
 
-  init(home: URL) throws {
+  init(reading home: URL) {
     folder = home
+  }
+
+  init(home: URL) throws {
+    self.init(reading: home)
     try files.createDirectory(
       at: home,
       withIntermediateDirectories: true,
