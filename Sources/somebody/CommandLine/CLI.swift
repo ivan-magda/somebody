@@ -54,11 +54,10 @@ enum CLI {
       case .list:
         try list(json: json)
       case .previewDeletion(let target):
+        profilePath = target.profilePath
         try await previewDeletion(target, json: json)
       case .delete(let target, let skipConfirmation):
-        if case .profile(let source) = target {
-          profilePath = source.fileURL?.path
-        }
+        profilePath = target.profilePath
         let confirmation = DeletionConfirmation(skip: skipConfirmation, json: json)
         try await delete(target, confirmation: confirmation, json: json)
       case .install(let source, let mode):
