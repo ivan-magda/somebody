@@ -12,7 +12,7 @@ struct Installer {
 
   func run() async -> Report {
     let start = ContinuousClock.now
-    var report = Report(input)
+    var report = Report(input, home: registry.folder)
     var recovery: InstallMode = mode.isCopy ? mode : .primary
 
     if mode.usesClone {

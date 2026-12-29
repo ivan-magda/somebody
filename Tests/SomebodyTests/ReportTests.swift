@@ -55,14 +55,16 @@ struct ReportTests {
     // given
     let saved = try savedProfile("dataset")
     defer { try? FileManager.default.removeItem(at: saved.url) }
-    var report = try Report(Input(saved.url))
+    let registry = URL(filePath: "/tmp/Amy's test devices")
+    var report = try Report(Input(saved.url), home: registry)
     report.status = status
 
     // when
     report.finish(since: .now, recovery: mode)
 
     // then
-    #expect(report.nextStep.hasSuffix("\(saved.command) \(flag)"))
+    let prefix = #"SOMEBODY_HOME='/tmp/Amy'\''s test devices'"#
+    #expect(report.nextStep.hasSuffix("\(prefix) \(saved.command) \(flag)"))
   }
 
   @Test func restoredAccessCanOnlyBeRetriedOnPrimary() throws {
@@ -98,6 +100,7 @@ struct ReportTests {
 
     // then
     #expect(report.nextStep.hasSuffix("somebody install vanya"))
+    #expect(report.nextStep.contains("SOMEBODY_HOME="))
 
     // when
     report.finish(since: .now, recovery: .copy(.fresh), builtIn: .vanya)

@@ -3,6 +3,7 @@ import Foundation
 /// The result of one install command, for people and for agents.
 struct Report: Encodable {
   var status: Outcome = .failed
+  let stateDirectory: String
   let profilePath: String
   let digest: String
   let version = CLI.version
@@ -21,7 +22,8 @@ struct Report: Encodable {
   var stagedMediaBytes = 0
   var nextStep = ""
 
-  init(_ input: Input) {
+  init(_ input: Input, home: URL = Registry.home) {
+    stateDirectory = home.path
     profilePath = input.url.path
     digest = input.digest
     summary = input.summary
@@ -68,13 +70,14 @@ struct Report: Encodable {
 extension Report {
   private func nextStep(recovery: InstallMode, builtIn: BuiltInProfile?) -> String {
     // A file retry cannot recreate a missing primary automatically.
-    let retry: String
+    let argument: String
     if let builtIn, recovery == .primary, status == .failed {
-      retry = "somebody install \(builtIn.rawValue)"
+      argument = builtIn.rawValue
     } else {
-      retry = "somebody install \(shellQuoted(profilePath))"
+      argument = shellQuoted(profilePath)
     }
 
+    let retry = localCommand("install \(argument)", in: stateDirectory)
     if status == .ready {
       if let hint = accessHint(retry: retry) {
         return hint

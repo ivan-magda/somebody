@@ -287,6 +287,8 @@ With `--json`, progress goes to stderr and stdout contains one result. For valid
 | `partial` | 2 | Some records changed, disappeared or could not be verified. Check the reported fields before retrying. |
 | `failed` | 1 | Installation did not start or no records were written. |
 
+Retry commands in the install report include the same registry directory, even if setup failed before an iPhone was created. Keep the original profile unchanged when rechecking it.
+
 After installation, `removal` in the JSON report contains `udid`, `kind`, `stateDirectory` and the interactive `command` when available. Keep the command local to the Mac where you installed the iPhone.
 
 For scripts, `somebody delete vanya --yes --json` skips confirmation. Deletion requires `--yes` with `--json` or without a terminal. The command exits 0 for `deleted` or `absent` and 1 for `failed`.

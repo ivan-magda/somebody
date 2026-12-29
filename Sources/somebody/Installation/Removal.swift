@@ -10,8 +10,12 @@ struct Removal: Encodable {
     udid = entry.installation.device.udid
     kind = entry.kind
     stateDirectory = home.path
-    command = "SOMEBODY_HOME=\(shellQuoted(home.path)) somebody delete --udid \(udid)"
+    command = localCommand("delete --udid \(udid)", in: stateDirectory)
   }
+}
+
+func localCommand(_ arguments: String, in directory: String) -> String {
+  "SOMEBODY_HOME=\(shellQuoted(directory)) somebody \(arguments)"
 }
 
 func shellQuoted(_ value: String) -> String {
