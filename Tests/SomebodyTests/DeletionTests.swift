@@ -59,6 +59,26 @@ struct DeletionTests {
     )
   }
 
+  @Test func deletingDuringFirstInstallCannotReportAnAbsentPrimary() async throws {
+    // given
+    let home = temporaryURL()
+    defer { try? FileManager.default.removeItem(at: home) }
+    let registry = try Registry(home: home)
+    let file = try ProfileFile(referenceProfile("dataset"))
+    let lock = try registry.lock(file.digest)
+    defer { lock.unlock() }
+
+    // when
+    let failure = await #expect(throws: Problem.self) {
+      try await registry.delete(for: .profile(.file(file.url))) { _ in
+        Issue.record("A busy profile must not reach confirmation")
+      }
+    }
+
+    // then
+    #expect(failure?.message.contains("already running") == true)
+  }
+
   @Test func forgettingACopyKeepsThePrimaryForTheSameProfile() throws {
     // given
     let home = temporaryURL()
@@ -70,7 +90,7 @@ struct DeletionTests {
     try registry.save(copy, new: true)
 
     // when
-    let entry = try #require(try registry.entry(for: .device(copy.device.udid)))
+    let entry = try registry.entry(for: copy.device.udid)
     try registry.forget(entry)
 
     // then
@@ -78,7 +98,7 @@ struct DeletionTests {
     #expect(entry.installation.binding == copy.binding)
     #expect(try registry.primary(primary.binding.digest)?.binding == primary.binding)
     #expect(throws: Problem.self) {
-      try registry.entry(for: .device(copy.device.udid))
+      try registry.entry(for: copy.device.udid)
     }
   }
 
@@ -90,7 +110,7 @@ struct DeletionTests {
     let original = makeInstallation()
     let replacement = makeInstallation()
     try registry.save(original, new: false)
-    let entry = try #require(try registry.entry(for: .device(original.device.udid)))
+    let entry = try registry.entry(for: original.device.udid)
 
     // when
     try registry.save(replacement, new: false)
@@ -99,7 +119,7 @@ struct DeletionTests {
     #expect(!entry.isCopy)
     #expect(throws: Problem.self) { try registry.forget(entry) }
     #expect(throws: Problem.self) {
-      try registry.entry(for: .device(original.device.udid))
+      try registry.entry(for: original.device.udid)
     }
     #expect(try registry.primary(original.binding.digest)?.binding == replacement.binding)
   }

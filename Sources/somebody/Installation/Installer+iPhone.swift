@@ -8,9 +8,19 @@ extension Installer {
     recovery: inout InstallMode
   ) async throws -> (Installation, isNew: Bool) {
     if !mode.isCopy, let primary = try registry.primary(input.digest) {
-      report.device = primary.device
-      if let existing = try await existingInstallation(primary, on: simulator) {
-        report.device = existing.device
+      if let device = try await simulator.existing(primary.device) {
+        report.device = device
+        if (try? primary.checkDeletionTarget(device)) != nil {
+          let entry = RegistryEntry(installation: primary, isCopy: false)
+          report.removal = Removal(entry: entry, home: registry.folder)
+        }
+
+        guard mode != .recreate else {
+          throw Problem("Primary iPhone still exists. Omit --recreate to recheck it.")
+        }
+
+        var existing = primary
+        existing.device = device
         if existing.initialized {
           report.status = .partial
         }
@@ -22,7 +32,6 @@ extension Installer {
         throw Problem("\(primary.device.label) is no longer in the Simulator inventory.")
       }
 
-      report.device = nil
       if mode == .primary {
         Console.log("The previous iPhone was removed. Restoring the saved profile…")
         report.warnings.append("The previous primary iPhone was removed.")
@@ -44,20 +53,6 @@ extension Installer {
 // MARK: - Device selection
 
 extension Installer {
-  private func existingInstallation(
-    _ installation: Installation,
-    on simulator: Simulator
-  ) async throws -> Installation? {
-    guard let device = try await simulator.existing(installation.device) else { return nil }
-    guard mode != .recreate else {
-      throw Problem("Primary iPhone still exists. Omit --recreate to recheck it.")
-    }
-
-    var current = installation
-    current.device = device
-    return current
-  }
-
   private func createInstallation(
     on simulator: Simulator,
     report: inout Report

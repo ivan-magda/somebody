@@ -22,14 +22,12 @@ extension Registry {
     for target: InstallationTarget,
     confirm: (RegistryEntry) throws -> Void
   ) async throws -> DeletionResult {
-    guard let candidate = try entry(for: target) else {
+    guard let (entry, profileLock) = try lockedEntry(for: target) else {
       return .absent
     }
 
-    let profileLock = try lock(candidate.installation.binding.digest)
     defer { profileLock.unlock() }
 
-    let entry = try current(candidate)
     let installation = entry.installation
     let simulator = try await Simulator.preflight()
     guard let device = try await simulator.existing(installation.device) else {

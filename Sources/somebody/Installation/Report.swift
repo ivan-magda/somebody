@@ -67,13 +67,12 @@ struct Report: Encodable {
 
 extension Report {
   private func nextStep(recovery: InstallMode, builtIn: BuiltInProfile?) -> String {
-    let escapedPath = profilePath.replacingOccurrences(of: "'", with: "'\\''")
     // A file retry cannot recreate a missing primary automatically.
     let retry: String
     if let builtIn, recovery == .primary, status == .failed {
       retry = "somebody install \(builtIn.rawValue)"
     } else {
-      retry = "somebody install '\(escapedPath)'"
+      retry = "somebody install \(shellQuoted(profilePath))"
     }
 
     if status == .ready {

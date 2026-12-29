@@ -23,29 +23,34 @@ struct RegistryEntry {
 }
 
 extension Registry {
-  func entry(for target: InstallationTarget) throws -> RegistryEntry? {
+  /// During a first install the profile is locked before the registration exists.
+  func lockedEntry(for target: InstallationTarget) throws -> (RegistryEntry, FileLock)? {
     switch target {
     case .profile(let source):
-      guard let profile = try existingProfile(for: source),
-        let installation = try primary(profile.digest)
-      else {
-        return nil
-      }
+      guard let profile = try existingProfile(for: source) else { return nil }
 
-      return RegistryEntry(installation: installation, isCopy: false)
+      let profileLock = try lock(profile.digest)
+      guard let installation = try primary(profile.digest) else { return nil }
+      return (RegistryEntry(installation: installation, isCopy: false), profileLock)
 
     case .device(let udid):
-      let matches = try entries().filter { $0.installation.device.udid == udid }
-      guard let match = matches.first else {
-        throw Problem(
-          "Unknown iPhone \(udid) in \(folder.path). Check SOMEBODY_HOME and Device Hub."
-        )
-      }
-      guard matches.count == 1 else {
-        throw Problem("Multiple registrations for \(udid). Check \(folder.path).")
-      }
-      return match
+      let candidate = try entry(for: udid)
+      let profileLock = try lock(candidate.installation.binding.digest)
+      return (try current(candidate), profileLock)
     }
+  }
+
+  func entry(for udid: UUID) throws -> RegistryEntry {
+    let matches = try entries().filter { $0.installation.device.udid == udid }
+    guard let match = matches.first else {
+      throw Problem(
+        "Unknown iPhone \(udid) in \(folder.path). Check SOMEBODY_HOME and Device Hub."
+      )
+    }
+    guard matches.count == 1 else {
+      throw Problem("Multiple registrations for \(udid). Check \(folder.path).")
+    }
+    return match
   }
 
   /// Recheck the exact registration under the profile lock, even for a copy.
