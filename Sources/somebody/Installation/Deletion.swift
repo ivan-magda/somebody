@@ -18,29 +18,31 @@ struct DeletionResult: Encodable {
 }
 
 extension Registry {
-  func deletePrimary(
-    for source: ProfileSource,
-    confirm: (Device) throws -> Void
+  func delete(
+    for target: InstallationTarget,
+    confirm: (RegistryEntry) throws -> Void
   ) async throws -> DeletionResult {
-    guard let profile = try existingProfile(for: source) else {
+    guard let candidate = try entry(for: target) else {
       return .absent
     }
 
-    let profileLock = try lock(profile.digest)
+    let profileLock = try lock(candidate.installation.binding.digest)
     defer { profileLock.unlock() }
 
-    guard let installation = try primary(profile.digest) else {
-      return .absent
-    }
-
+    let entry = try current(candidate)
+    let installation = entry.installation
     let simulator = try await Simulator.preflight()
     guard let device = try await simulator.existing(installation.device) else {
-      try forgetPrimary(installation.binding)
-      return .absent
+      try forget(entry)
+      return DeletionResult(
+        status: .absent,
+        device: installation.device,
+        message: "\(installation.device.label) is no longer in Simulator."
+      )
     }
 
     try installation.checkDeletionTarget(device)
-    try confirm(device)
+    try confirm(entry)
     // Install signal handlers only after the interactive prompt has returned.
     let preparation = Task { try await simulator.prepareDeletion(installation) }
     do {
@@ -52,12 +54,12 @@ extension Registry {
     // Once deletion starts, retain the lock until we know its outcome.
     Console.updateStatus("Deleting the iPhone…")
     try await simulator.deleteVerifiedDevice(device)
-    try forgetPrimary(installation.binding)
+    try forget(entry)
 
     return DeletionResult(
       status: .deleted,
       device: device,
-      message: "Deleted \(device.label). The profile and separate copies were kept."
+      message: "Deleted \(device.label). The profile and other iPhones were kept."
     )
   }
 }

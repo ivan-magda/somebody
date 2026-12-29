@@ -49,16 +49,8 @@ struct Registry {
   }
 
   func save(_ installation: Installation, new: Bool) throws {
-    let name = new ? "copy-\(installation.device.id)" : installation.binding.digest
-    try JSON.write(installation, to: file("\(name).json"))
-  }
-
-  /// Called with the profile lock held after confirming absence in CoreSimulator.
-  func forgetPrimary(_ binding: InstallationBinding) throws {
-    guard try primary(binding.digest)?.binding == binding else {
-      throw Problem("The primary installation changed. Check the current device.")
-    }
-    try files.removeItem(at: file("\(binding.digest).json"))
+    let entry = RegistryEntry(installation: installation, isCopy: new)
+    try JSON.write(installation, to: file(entry.filename))
   }
 
   private func file(_ name: String) -> URL {

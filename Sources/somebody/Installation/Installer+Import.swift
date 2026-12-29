@@ -25,6 +25,14 @@ extension Installer {
       on: simulator,
       grantsAccess: isAutomatic
     )
+
+    let entry = RegistryEntry(installation: installation, isCopy: mode.isCopy)
+    if let registered = try? registry.current(entry),
+      (try? registered.installation.checkDeletionTarget(installation.device)) != nil
+    {
+      report.removal = Removal(entry: registered, home: registry.folder)
+    }
+
     report.stagedMediaBytes = try await stagedMediaBytes
     report.observe(Snapshot(plan: input.plan, receipt: receipt))
 

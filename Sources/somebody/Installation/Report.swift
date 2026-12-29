@@ -10,6 +10,7 @@ struct Report: Encodable {
 
   var device: Device?
   var templateUDID: UUID?
+  var removal: Removal?
   var deviceTimeZone: String?
   var stores: [String: StoreReport]
   var errors: [String] = []
@@ -51,6 +52,11 @@ struct Report: Encodable {
         Profile time zone: \(summary.timeZone). iPhone: \(deviceTimeZone). \
         Apps may show times in the iPhone’s zone.
         """
+      )
+    }
+    if let device, removal == nil {
+      warnings.append(
+        "For removal, inspect \(device.label) in Device Hub. Ownership is unverified."
       )
     }
     nextStep = nextStep(recovery: recovery, builtIn: builtIn)
@@ -126,18 +132,20 @@ extension Report {
 
 extension Report: CustomStringConvertible {
   var description: String {
-    let text: String
+    var text: String
     if status == .ready, let device {
       text = readyDescription(device: device)
     } else {
       text = detailedDescription
     }
 
-    guard let templateUDID else {
-      return text
+    if let templateUDID {
+      text += "\nTemplate UDID: \(templateUDID.uuidString)"
     }
-
-    return "\(text)\nTemplate UDID: \(templateUDID.uuidString)"
+    if let removal {
+      text += "\nDelete this \(removal.kind) and all its apps and data:\n\(removal.command)"
+    }
+    return text
   }
 
   private func readyDescription(device: Device) -> String {

@@ -120,7 +120,7 @@ extension ProcessTests.RegistryTests {
 
     // then
     #expect(validation == .validate(path))
-    #expect(deletion == .delete(.file(path), skipConfirmation: false))
+    #expect(deletion == .delete(.profile(.file(path)), skipConfirmation: false))
     #expect(installation == .install(.file(path), .primary))
   }
 
