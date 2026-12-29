@@ -68,7 +68,9 @@ Treat `nextStep` as explanatory prose. It can contain several alternatives. Neve
 - If initial primary setup failed before creating an iPhone, explain the cause and show the original primary command to retry after fixing it. For an existing primary, explain any mismatch or permission issue. A repeat can finish stores that were never written once access is granted and pending writes are resolved.
 - For either primary retry, preserve the original selector and registry. Use `vanya` for a built-in install even when the report includes its saved JSON path. For a file install use the unchanged original file. Shell-quote absolute paths and omit device-creation flags.
 - A recheck preserves edits. It cannot restore previously written records that were later edited or deleted, or a lost receipt. In these cases offer a separate clean iPhone in prose and wait for agreement. Do not present a new phone as a retry.
-- If the CLI confirms the primary is missing, explain that `install vanya` restores the saved story automatically. For a file, offer `--recreate` only after confirmed absence. Wait for agreement before creating a replacement.
+- When the CLI confirms that a previously registered primary is missing, wait for agreement before creating a replacement. Follow the original selector:
+  - **File path**, including a saved Vanya JSON file: offer `somebody install "$profile" --recreate` with the unchanged original file and registry. Never substitute a built-in name.
+  - **Built-in `vanya` only**: `somebody install vanya` in the original registry restores the saved story automatically. No `--recreate` is needed.
 - A plain repeat selects the primary and cannot retry a separate copy. Only run `--new` or `--clone` after the user requests another iPhone. Pass the saved profile path with `--new` to preserve dates. `install vanya --new` starts a fresh story today. Clones may share Safari data and Calendar widgets.
 
 ## Removing a simulator
