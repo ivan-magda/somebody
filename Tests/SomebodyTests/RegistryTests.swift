@@ -124,21 +124,35 @@ extension ProcessTests.RegistryTests {
     #expect(installation == .install(.file(path), .primary))
   }
 
-  @Test func cloningRequiresAnExplicitExclusiveInstallFlag() throws {
+  @Test func newAndCloneSelectDifferentCopySources() throws {
     // given
-    let install = ["install", "vanya"]
     let source = ProfileSource.builtIn(.vanya)
 
     // when
-    let fresh = try Command(install + ["--new"])
-    let clone = try Command(install + ["--clone", "--json"])
+    let fresh = try Command(["install", "vanya", "--new"])
+    let clone = try Command(["install", "vanya", "--clone", "--json"])
 
     // then
     #expect(fresh == .install(source, .copy(.fresh)))
     #expect(clone == .install(source, .copy(.clone)))
-    #expect(throws: Problem.self) { try Command(install + ["--clone", "--new"]) }
-    #expect(throws: Problem.self) { try Command(install + ["--clone", "--recreate"]) }
-    #expect(throws: Problem.self) { try Command(["validate", "vanya", "--clone"]) }
-    #expect(throws: Problem.self) { try Command(["delete", "vanya", "--clone"]) }
+  }
+
+  @Test(arguments: [
+    ["install", "vanya", "--new"],
+    ["install", "vanya", "--recreate"],
+    ["validate", "vanya"],
+    ["delete", "vanya"],
+  ])
+  func rejectsCloneOnIncompatibleCommands(_ command: [String]) {
+    // given
+    let arguments = command + ["--clone"]
+
+    // when
+    let failure = #expect(throws: Problem.self) {
+      try Command(arguments)
+    }
+
+    // then
+    #expect(failure?.message == CLI.help)
   }
 }

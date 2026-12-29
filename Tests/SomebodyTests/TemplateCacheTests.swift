@@ -9,6 +9,7 @@ struct TemplateCacheTests {
     let copy = Device(udid: UUID(), name: "Copy", runtime: "iOS", iOS: "27.3")
     let started = AsyncStream.makeStream(of: Void.self)
     let release = AsyncStream.makeStream(of: Void.self)
+
     let command = Task {
       try await TemplateCache.createDevice {
         started.continuation.finish()
@@ -30,33 +31,54 @@ struct TemplateCacheTests {
     #expect(result == copy)
   }
 
-  @Test func templateSelectionUsesTheExactModelAndRuntimeBuild() throws {
+  @Test func sameModelOnDifferentBuildsUsesSeparateTemplates() throws {
+    // given
+    let previous = try template(build: "24C64")
+    let current = try template(build: "24C65")
+    let inventory = listing([try device(previous), try device(current)])
+    var manifest = TemplateCache.Manifest(templates: [previous, current])
+
+    // when
+    let slot = try manifest.reserveSlot(for: current.key, in: inventory)
+
+    // then
+    #expect(manifest.templates[slot].udid == current.udid)
+  }
+
+  @Test func anUnavailableTemplateStillOccupiesItsSlot() throws {
     // given
     let first = try template(build: "24C64")
-    let second = try template(build: "24C65")
+    let unavailable = try template(build: "24C65")
     let otherModel = try template(model: "iPhone-18")
-    let inventory = listing([try device(first), try device(second, available: false)])
-    var manifest = TemplateCache.Manifest(templates: [first, second])
+    let inventory = listing([try device(first), try device(unavailable, available: false)])
+    var manifest = TemplateCache.Manifest(templates: [first, unavailable])
 
     // when
-    let selected = try manifest.reserve(first.key, in: inventory)
-
-    // then
-    #expect(manifest.templates[selected].udid == first.udid)
-    #expect(throws: Problem.self) {
-      try manifest.reserve(otherModel.key, in: inventory)
+    let failure = #expect(throws: Problem.self) {
+      try manifest.reserveSlot(for: otherModel.key, in: inventory)
     }
+
+    // then
+    #expect(failure?.message.contains("Both template slots") == true)
     #expect(manifest.templates.count == 2)
+  }
+
+  @Test func removingATemplateFreesItsSlotForAnotherModel() throws {
+    // given
+    let removed = try template(build: "24C64")
+    let remaining = try template(build: "24C65")
+    let otherModel = try template(model: "iPhone-18")
+    let inventory = listing([try device(remaining, available: false)])
+    var manifest = TemplateCache.Manifest(templates: [removed, remaining])
 
     // when
-    let remaining = listing([try device(second, available: false)])
-    let replacement = try manifest.reserve(otherModel.key, in: remaining)
+    let slot = try manifest.reserveSlot(for: otherModel.key, in: inventory)
 
     // then
     #expect(manifest.templates.count == 2)
-    #expect(manifest.templates.first?.udid == second.udid)
-    #expect(manifest.templates[replacement].key == otherModel.key)
-    #expect(manifest.templates[replacement].udid == nil)
+    #expect(manifest.templates.first?.udid == remaining.udid)
+    #expect(manifest.templates[slot].key == otherModel.key)
+    #expect(manifest.templates[slot].udid == nil)
   }
 
   @Test func interruptedPreparationNeverAdoptsADeviceByName() throws {
@@ -69,7 +91,7 @@ struct TemplateCacheTests {
 
     // when
     let failure = #expect(throws: Problem.self) {
-      try manifest.reserve(original.key, in: inventory)
+      try manifest.reserveSlot(for: original.key, in: inventory)
     }
 
     // then
@@ -85,8 +107,8 @@ struct TemplateCacheTests {
 
     // when
     var manifest = try JSON.decode(TemplateCache.Manifest.self, from: saved)
-    let index = try manifest.reserve(source.key, in: inventory)
-    let resumed = manifest.templates[index]
+    let slot = try manifest.reserveSlot(for: source.key, in: inventory)
+    let resumed = manifest.templates[slot]
 
     // then
     #expect(resumed.udid == source.udid)

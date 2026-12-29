@@ -41,16 +41,19 @@ struct SimulatorTemplate: Codable {
     }
 
     guard device.state == state else {
-      let action =
-        state == "Shutdown"
-        ? "Shut it down in Device Hub before retrying."
-        : "Check Device Hub before retrying."
+      let action: String
+      if state == "Shutdown" {
+        action = "Shut it down in Device Hub before retrying."
+      } else {
+        action = "Check Device Hub before retrying."
+      }
       throw Problem("Expected template \(udid) to be \(state). \(action)")
     }
 
-    guard !ready || device.lastUsedAt == lastUsedAt else {
+    if ready && device.lastUsedAt != lastUsedAt {
       throw Problem("Template \(name) has been used since setup. Use --new for a fresh iPhone.")
     }
+
     return device
   }
 }

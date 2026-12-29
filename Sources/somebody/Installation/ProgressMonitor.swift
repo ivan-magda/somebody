@@ -98,8 +98,10 @@ extension ProgressMonitor {
 
     let step = message.isEmpty ? "waiting for helper launch" : message
     throw Problem(
-      "Timed out on \(device.label) after \(limit)s. Last step: \(step) "
-        + "Check permissions or restart this iPhone and retry."
+      """
+      Timed out on \(device.label) after \(limit)s. Last step: \(step) \
+      Check permissions or restart this iPhone and retry.
+      """
     )
   }
 

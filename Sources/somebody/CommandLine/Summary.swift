@@ -74,12 +74,16 @@ struct Summary: Encodable {
 
     if images + videos > 0 {
       lines.append(
-        "\(images) images, \(videos) videos, \(favorites) favorites, "
-          + "\(geotagged) geotagged, \(withoutLocation) without GPS"
+        """
+        \(images) images, \(videos) videos, \(favorites) favorites, \
+        \(geotagged) geotagged, \(withoutLocation) without GPS
+        """
       )
       lines.append(
-        "\(generatedImages) generated images, \(testClips) test clips, "
-          + "\(bundledRecords) from \(distinctOriginals) originals (~\(estimatedMediaBytes) bytes)"
+        """
+        \(generatedImages) generated images, \(testClips) test clips, \
+        \(bundledRecords) from \(distinctOriginals) originals (~\(estimatedMediaBytes) bytes)
+        """
       )
     }
     return lines.joined(separator: "\n")

@@ -112,7 +112,7 @@ struct ReportTests {
 extension ReportTests {
   private func savedProfile(_ example: String) throws -> (url: URL, command: String) {
     let prefix = temporaryURL().path(percentEncoded: false)
-    let url = URL(filePath: prefix + " Ivan's profile.json")
+    let url = URL(filePath: "\(prefix) Ivan's profile.json")
     try FileManager.default.copyItem(at: referenceProfile(example), to: url)
 
     let command = #"somebody install '\#(prefix) Ivan'\''s profile.json'"#

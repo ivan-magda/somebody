@@ -3,6 +3,8 @@ import Testing
 @testable import somebody
 
 struct TemplateWarmupTests {
+  private let quiet = "218000\tMobileAsset\n0\tDownloads"
+
   @Test func deadlineCannotTurnAnUnobservedTemplateIntoAReadyOne() async {
     // given
     let folder = temporaryURL()
@@ -19,7 +21,6 @@ struct TemplateWarmupTests {
   @Test func earlyPauseDoesNotEndWarmup() {
     // given
     var activity = TemplateWarmup.Activity()
-    let quiet = "218000\tMobileAsset\n0\tDownloads"
     _ = activity.isReady(after: .zero, usage: quiet)
 
     // when
@@ -35,7 +36,6 @@ struct TemplateWarmupTests {
   func downloadsOrMissingSamplesRestartTheQuietPeriod(_ busy: String?) {
     // given
     var activity = TemplateWarmup.Activity()
-    let quiet = "218000\tMobileAsset\n0\tDownloads"
     _ = activity.isReady(after: .seconds(50), usage: quiet)
 
     // when
@@ -54,7 +54,7 @@ struct TemplateWarmupTests {
   @Test func assetGrowthAccumulatesAcrossSamples() {
     // given
     var activity = TemplateWarmup.Activity()
-    _ = activity.isReady(after: .seconds(60), usage: "218000\tMobileAsset\n0\tDownloads")
+    _ = activity.isReady(after: .seconds(60), usage: quiet)
     _ = activity.isReady(after: .seconds(90), usage: "218800\tMobileAsset\n0\tDownloads")
 
     // when

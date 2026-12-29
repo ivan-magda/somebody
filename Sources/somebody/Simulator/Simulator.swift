@@ -34,8 +34,10 @@ struct Simulator {
 
     guard !runtimes.isEmpty else {
       throw Problem(
-        "No available arm64 iPhone runtime (iOS 26 or later). "
-          + "Install one in Xcode Settings → Components."
+        """
+        No available arm64 iPhone runtime (iOS 26 or later). \
+        Install one in Xcode Settings → Components.
+        """
       )
     }
     return Simulator(
@@ -159,8 +161,10 @@ extension Simulator {
       return Device(udid: udid, name: name, runtime: template.runtime, iOS: template.iOS)
     } catch {
       throw Problem(
-        "Could not confirm the copy of template \(template.id). "
-          + "Check Device Hub for “\(name)” before retrying. \(error.localizedDescription)"
+        """
+        Could not confirm the copy of template \(template.id). \
+        Check Device Hub for “\(name)” before retrying. \(error.localizedDescription)
+        """
       )
     }
   }

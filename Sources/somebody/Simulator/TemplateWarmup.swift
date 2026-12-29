@@ -1,26 +1,29 @@
 /// First boot can start another wave of downloads well after bootstatus finishes.
 enum TemplateWarmup {
   static func wait(dataPath: String, timeout: Duration = .seconds(300)) async throws {
-    let paths = [
-      dataPath + "/private/var/MobileAsset",
-      dataPath + "/Library/Caches/com.apple.nsurlsessiond/Downloads",
+    let usageArguments = [
+      "-sk",
+      "\(dataPath)/private/var/MobileAsset",
+      "\(dataPath)/Library/Caches/com.apple.nsurlsessiond/Downloads",
     ]
+
     let start = ContinuousClock.now
     let deadline = start + timeout
     var nextUpdate = start
     var activity = Activity()
 
     while ContinuousClock.now < deadline {
-      let elapsed = start.duration(to: .now)
       if ContinuousClock.now >= nextUpdate {
+        let elapsed = Int(start.duration(to: .now).seconds)
         Console.updateStatus(
-          "Preparing template · waiting for iOS downloads (\(Int(elapsed.seconds))s)…"
+          "Preparing template · waiting for iOS downloads (\(elapsed)s)…"
         )
         nextUpdate = .now + Console.updateInterval
       }
 
-      let usage = try? await Tool.run("/usr/bin/du", ["-sk"] + paths, timeout: 5)
+      let usage = try? await Tool.run("/usr/bin/du", usageArguments, timeout: 5)
       try Task.checkCancellation()
+
       if activity.isReady(after: start.duration(to: .now), usage: usage) {
         return
       }
@@ -29,8 +32,10 @@ enum TemplateWarmup {
     }
 
     throw Problem(
-      "Could not confirm that template downloads settled. "
-        + "Retry --clone to continue preparing this template or use --new."
+      """
+      Could not confirm that template downloads settled. \
+      Retry --clone to continue preparing this template or use --new.
+      """
     )
   }
 }
@@ -39,26 +44,46 @@ enum TemplateWarmup {
 
 extension TemplateWarmup {
   struct Activity {
-    private var baseline: (size: Int, elapsed: Duration)?
+    private static let minimumWarmup = Duration.seconds(120)
+    private static let quietPeriod = Duration.seconds(60)
+    private static let allowedDriftKiB = 1024
 
-    /// These directories are a heuristic. Missing observations break the quiet period.
+    private var baseline: (assetsKiB: Int, elapsed: Duration)?
+
+    /// A missing sample or an active download breaks the quiet period.
     mutating func isReady(after elapsed: Duration, usage: String?) -> Bool {
-      let sizes = usage?.split(separator: "\n").compactMap { line in
-        Int(line.prefix(while: \.isNumber))
-      }
-      guard let sizes, sizes.count == 2, sizes[0] > 0, sizes[1] == 0 else {
+      guard let sample = Self.directorySizes(from: usage), sample.downloadsKiB == 0 else {
         baseline = nil
         return false
       }
 
-      // Allow 1 MiB of metadata churn over the whole quiet period.
-      let assets = sizes[0]
-      guard let baseline, abs(assets - baseline.size) <= 1024 else {
-        self.baseline = (assets, elapsed)
+      // Compare with the start of the quiet period so small changes accumulate.
+      guard let baseline,
+        abs(sample.assetsKiB - baseline.assetsKiB) <= Self.allowedDriftKiB
+      else {
+        baseline = (sample.assetsKiB, elapsed)
         return false
       }
 
-      return elapsed >= .seconds(120) && elapsed - baseline.elapsed >= .seconds(60)
+      let quietTime = elapsed - baseline.elapsed
+      return elapsed >= Self.minimumWarmup && quietTime >= Self.quietPeriod
     }
+  }
+}
+
+// MARK: - Disk usage
+
+extension TemplateWarmup.Activity {
+  private static func directorySizes(
+    from output: String?
+  ) -> (assetsKiB: Int, downloadsKiB: Int)? {
+    let sizes = output?.split(separator: "\n").compactMap { line in
+      Int(line.prefix(while: \.isNumber))
+    }
+    guard let sizes, sizes.count == 2, sizes[0] > 0 else {
+      return nil
+    }
+
+    return (assetsKiB: sizes[0], downloadsKiB: sizes[1])
   }
 }

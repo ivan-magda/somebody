@@ -220,8 +220,10 @@ extension Installer {
       return handoff
     } catch {
       throw Problem(
-        "Cannot verify this iPhone’s receipt. No records were added. Use --new. "
-          + error.localizedDescription
+        """
+        Cannot verify this iPhone’s receipt. No records were added. Use --new. \
+        \(error.localizedDescription)
+        """
       )
     }
   }

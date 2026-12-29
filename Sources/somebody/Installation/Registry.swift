@@ -135,8 +135,10 @@ extension Registry {
     let url = profileURL(profile, id: primary.file)
     guard let saved = try? ProfileFile(url), saved.digest == primary.digest else {
       throw Problem(
-        "The saved profile at \(url.path) is missing or changed. Restore the original file. "
-          + "For a separate iPhone, run somebody install \(profile.rawValue) --new."
+        """
+        The saved profile at \(url.path) is missing or changed. Restore the original file. \
+        For a separate iPhone, run somebody install \(profile.rawValue) --new.
+        """
       )
     }
     return saved
