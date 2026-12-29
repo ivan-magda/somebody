@@ -3,11 +3,17 @@ import Foundation
 enum Command: Equatable {
   case validate(URL)
   case install(ProfileSource, InstallMode)
+  case list
   case delete(InstallationTarget, skipConfirmation: Bool)
 
   init(_ arguments: [String]) throws {
     let flags = arguments.filter { $0.hasPrefix("-") && $0 != "--json" }
     let words = arguments.filter { !$0.hasPrefix("-") }
+    if words == ["list"], flags.isEmpty {
+      self = .list
+      return
+    }
+
     guard words.count == 2 else {
       throw Problem(CLI.help)
     }
@@ -36,7 +42,8 @@ enum Command: Equatable {
       return false
     }
 
-    let options = Array(arguments.drop { $0 == "install" || $0 == "validate" || $0 == "delete" })
+    let commands = ["install", "validate", "list", "delete"]
+    let options = Array(arguments.drop { commands.contains($0) })
     return options == ["--help"] || options == ["-h"]
   }
 }

@@ -102,6 +102,35 @@ struct DeletionTests {
     }
   }
 
+  @Test func listingSeparatesClonesAndUnfinishedPhonesWithoutExposingTheTemplate() throws {
+    // given
+    let home = temporaryURL()
+    defer { try? FileManager.default.removeItem(at: home) }
+    let registry = try Registry(home: home)
+    let primary = makeInstallation()
+    var clone = makeInstallation()
+    clone.templateUDID = UUID()
+    var incomplete = makeInstallation()
+    incomplete.initialized = false
+    try registry.save(primary, new: false)
+    try registry.save(clone, new: true)
+    try registry.save(incomplete, new: true)
+    try JSON.write("other data", to: home.appending(path: "vanya-primary.json"))
+
+    // when
+    let listing = try DeviceList(home: home)
+
+    // then
+    #expect(listing.devices.count == 3)
+    let registered = listing.devices.first { $0.kind == "primary" }
+    let copy = listing.devices.first { $0.kind == "clone" }
+    let pending = listing.devices.first { $0.kind == "copy" }
+    #expect(registered?.removal?.udid == primary.device.udid)
+    #expect(copy?.removal?.udid == clone.device.udid)
+    #expect(pending?.device.udid == incomplete.device.udid)
+    #expect(pending?.removal == nil)
+  }
+
   @Test func staleDeletionCannotForgetAReplacementPrimary() throws {
     // given
     let home = temporaryURL()

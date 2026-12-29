@@ -10,6 +10,11 @@ export SOMEBODY_HOME="$work/home"
 export DEVELOPER_DIR="$work/no-xcode"
 profile=skills/somebody/references/dataset.json
 
+"$bin" list --json > "$work/list.json"
+test "$(plutil -extract status raw "$work/list.json")" = listed
+test "$(plutil -extract devices json -o - "$work/list.json")" = '[]'
+test ! -e "$SOMEBODY_HOME"
+
 "$bin" install --help >/dev/null
 "$bin" validate --help >/dev/null
 "$bin" validate "$profile" --json > "$work/plan.json"

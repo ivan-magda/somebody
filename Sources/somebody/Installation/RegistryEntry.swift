@@ -69,7 +69,13 @@ extension Registry {
   }
 
   func entries() throws -> [RegistryEntry] {
-    let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+    let names: [String]
+    do {
+      names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+    } catch CocoaError.fileReadNoSuchFile {
+      return []
+    }
+
     return try names.sorted().compactMap(readEntry)
   }
 }
