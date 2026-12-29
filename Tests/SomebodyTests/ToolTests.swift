@@ -3,25 +3,21 @@ import Testing
 
 @testable import somebody
 
-struct ToolTests {
-  @Test func separateStandardOutputAndDiagnostics() async throws {
-    // when
-    let output = try await Tool.run("/bin/sh", ["-c", "echo warning >&2; echo result"])
-
-    // then
-    #expect(output == "result")
-  }
-
-  @Test func largeOutputDoesNotBlock() async throws {
+extension ProcessTests.ToolTests {
+  @Test func capturesLargeStandardOutputWithoutDiagnostics() async throws {
     // given
-    let pipeCapacity = 65_536
-    let files = Array(repeating: #filePath, count: 128)
+    // Write more than a pipe can hold before the process exits.
+    let byteCount = 512 * 1024
+    let script = #"echo warning >&2; printf '%0*d\n' "$1" 0"#
+    let arguments = ["-c", script, "test", String(byteCount)]
 
     // when
-    let output = try await Tool.run("/bin/cat", files, timeout: 10)
+    let output = try await Tool.run("/bin/sh", arguments, timeout: 10)
 
     // then
-    #expect(output.utf8.count > pipeCapacity)
+    // Report truncation without printing the entire payload on failure.
+    try #require(output.utf8.count == byteCount)
+    #expect(output == String(repeating: "0", count: byteCount))
   }
 
   @Test func stopsAStalledCommand() async throws {
@@ -33,29 +29,13 @@ struct ToolTests {
     // then
     #expect(error.message.contains("timed out"))
   }
-}
 
-extension ToolTests {
-  @Test func malformedUTF8PreservesSurroundingDiagnostic() throws {
+  @Test func discardedOutputKeepsRepairedAndTruncatedDiagnostics() async throws {
     // given
-    let output = try CapturedOutput()
-    let bytes = Data("  Ошибка ".utf8) + Data([0xFF]) + Data(" here\n".utf8)
-    try output.writer.write(contentsOf: bytes)
-
-    // when
-    let message = try output.text()
-
-    // then
-    #expect(message == "Ошибка � here")
-  }
-}
-
-extension ToolTests {
-  @Test func ignoringVerboseOutputPreservesDiagnostics() async throws {
-    // given
-    let script = #"echo ignored; printf '%s' "$1" >&2; exit 9"#
-    let message = String(repeating: "Я", count: 1_501)
-    let arguments = ["-c", script, "test", message]
+    // Octal 377 emits a single invalid UTF-8 byte between two valid words.
+    let script = #"echo ignored; printf '  Ошибка \377 here %s\n' "$1" >&2; exit 9"#
+    let detail = String(repeating: "Я", count: 1_501)
+    let arguments = ["-c", script, "test", detail]
 
     // when
     let error = try await #require(throws: Problem.self) {
@@ -63,7 +43,8 @@ extension ToolTests {
     }
 
     // then
-    #expect(error.message == "-c \(script): " + message.prefix(1_500))
+    let diagnostic = "Ошибка � here " + detail
+    #expect(error.message == "-c \(script): " + diagnostic.prefix(1_500))
   }
 
   @Test func cancellingAfterLaunchInterruptsTheWait() async throws {

@@ -156,6 +156,35 @@ struct PlannerTests {
       #""events":[{"id":"x","title":"X","start":"2026-03-01T09:00","minutes":60,"recurrence":{"weekdays":[1]}}]"#,
       "through"
     ),
+    (
+      """
+      "events":[{
+        "id":"meet","title":"Meet","start":"2026-09-01T18:00","minutes":60,
+        "recurrence":{"through":"2026-09-30T12:00","weekdays":[7]}
+      }]
+      """,
+      "events[0].recurrence.through: expected YYYY-MM-DD"
+    ),
+    (
+      """
+      "events":[{
+        "id":"meet","title":"Meet","start":"2026-09-01T18:00","minutes":60,
+        "recurrence":{"through":"2026-09-30","weekdays":[7],
+                      "except":["2026-09-06"],"include":["2026-09-06"]}
+      }]
+      """,
+      "events[0].recurrence.include[0]:"
+    ),
+    (
+      """
+      "contacts":[{"id":"a","givenName":"A"}],
+      "events":[{
+        "id":"meet","title":"Meet","start":"2026-09-01T10:00","minutes":10,
+        "contactIDs":["a","a"],"recurrence":{"through":"2026-12-01","weekdays":[1]}
+      }]
+      """,
+      "events[0].contactIDs:"
+    ),
     (#""monthly":[{"id":"s","from":"2025-01","months":36,"perMonth":99}]"#, "600"),
     (#""contactGroups":[{"id":"a","count":9223372036854775807}]"#, "500"),
   ])
@@ -168,7 +197,7 @@ struct PlannerTests {
     let data = Data("{\(version)\(generator)\(head),\(section)}".utf8)
 
     // when
-    let error = try #require(throws: (any Error).self) {
+    let error = try #require(throws: Problem.self) {
       try Planner.expand(Profile.decode(data))
     }
 
@@ -177,31 +206,9 @@ struct PlannerTests {
   }
 }
 
-// MARK: - Exceptions and JSON
+// MARK: - JSON
 
 extension PlannerTests {
-  @Test func conflictingExceptions() {
-    // given
-    var input = profile
-    input.events = [
-      EventSpec(
-        id: "meet",
-        title: "Meet",
-        start: "2026-09-01T18:00",
-        minutes: 60,
-        recurrence: Recurrence(
-          through: "2026-09-30",
-          weekdays: [7],
-          except: ["2026-09-06"],
-          include: ["2026-09-06"]
-        )
-      )
-    ]
-
-    // then
-    #expect(throws: Problem.self) { try Planner.expand(input) }
-  }
-
   @Test func preservesJoinersAndQuotedColons() throws {
     // given
     var input = profile
@@ -247,55 +254,35 @@ extension PlannerTests {
 // MARK: - Limits
 
 extension PlannerTests {
-  @Test func repeatedReferencesCannotMultiplyWithoutBound() {
-    // given
-    var input = profile
-    input.contacts = [Person(id: "a", givenName: "A")]
-    input.events = [
-      EventSpec(
-        id: "meet",
-        title: "Meet",
-        start: "2026-09-01T10:00",
-        minutes: 10,
-        contactIDs: ["a", "a"],
-        recurrence: Recurrence(through: "2026-12-01", weekdays: [1])
-      )
-    ]
-
-    // then
-    #expect(throws: Problem.self) { try Planner.expand(input) }
-  }
-
-  @Test(arguments: [
-    ("  ", false),
-    (" ~", true),
-    ("x\u{7f}", false),
-    ("A\tB", false),
-    ("\u{a0}", false),
-    ("Павел", true),
-    (String(repeating: "x", count: 200), true),
-    (String(repeating: "x", count: 201), false),
-  ])
-  func contactTextLimits(name: String, isValid: Bool) {
+  @Test(arguments: [" ~", String(repeating: "x", count: 200)])
+  func preservesPrintableContactNames(_ name: String) throws {
     // given
     var input = profile
     input.contacts = [Person(id: "a", givenName: name)]
 
     // when
-    let plan = try? Planner.expand(input)
+    let plan = try Planner.expand(input)
 
     // then
-    #expect((plan != nil) == isValid)
+    #expect(plan.contacts == input.contacts)
   }
 
-  @Test func sizeLimitsCountUnicodeScalarsAsInTheSchema() {
+  @Test(arguments: [
+    "  ", "x\u{7f}", "A\tB", "\u{a0}",
+    String(repeating: "x", count: 201),
+    // One grapheme cluster, but 201 Unicode scalars in the schema.
+    "e" + String(repeating: "\u{0301}", count: 200),
+  ])
+  func rejectsInvalidContactNames(_ name: String) throws {
     // given
     var input = profile
-    // A single grapheme cluster can contain arbitrarily many combining marks.
-    input.contacts = [Person(id: "a", givenName: "e" + String(repeating: "\u{0301}", count: 200))]
+    input.contacts = [Person(id: "a", givenName: name)]
+
+    // when
+    let error = try #require(throws: Problem.self) { try Planner.expand(input) }
 
     // then
-    #expect(throws: Problem.self) { try Planner.expand(input) }
+    #expect(error.message.hasPrefix("contacts[0].givenName:"))
   }
 }
 
