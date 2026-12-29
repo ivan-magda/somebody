@@ -41,7 +41,7 @@ struct DeviceList: Encodable, CustomStringConvertible {
         lines.append("Remove this iPhone and all its data after confirmation:")
         lines.append(removal.command)
       } else {
-        lines.append("Setup incomplete. Check this UDID in Device Hub.")
+        lines.append("Removal command unavailable. Check this UDID in Device Hub.")
       }
     }
     return lines.joined(separator: "\n")
