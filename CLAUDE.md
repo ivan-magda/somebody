@@ -16,6 +16,7 @@ If `.agents/memory/MEMORY.md` exists, read it at session start for local guidanc
 - Apple swift-format owns layout (2 spaces, 100 columns); SwiftLint owns correctness and idiom. Fix the code rather than disabling a rule.
 - Group private helpers in extensions under `// MARK: - <Group Name>`, with `private` on each member, not on the extension.
 - Code, comments and docs are in English. Profile content keeps its own language.
+- Reference GitHub Actions by major version alias, such as `actions/checkout@v7`. Never use commit SHAs in `uses:`.
 - Write new tests with Swift Testing and mark `// given`, `// when`, `// then`.
 
 ## Code readability
