@@ -2,7 +2,7 @@ import Foundation
 
 @main
 enum CLI {
-  static let version = "1.0.0"
+  static let version = "1.1.0"
 
   private static let names = BuiltInProfile.allCases.map(\.rawValue).joined(separator: "|")
   static let help = """
