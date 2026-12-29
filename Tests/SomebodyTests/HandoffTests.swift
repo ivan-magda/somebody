@@ -3,26 +3,12 @@ import Testing
 
 @testable import somebody
 
-struct HandoffTests {
-  private let plan = Plan(
-    id: "one",
-    name: "One",
-    kind: .dataset,
-    anchor: "2026-09-08",
-    timeZone: "UTC",
-    locale: "en",
-    seed: 1,
-    contacts: [Person(id: "lou", givenName: "Lou")],
-    events: [],
-    reminders: [],
-    media: []
-  )
-
+extension ProcessTests.HandoffTests {
   @Test(arguments: [(nil, 480), ("bad", 480), ("0", 1), ("71", 71), ("3601", 3600)])
   func permissionLimitTravelsWithTheRequest(setting: String?, expectedSeconds: Int) throws {
     // given
     let binding = InstallationBinding(udid: UUID(), token: UUID(), digest: "abc")
-    let request = Request(binding: binding, plan: plan, permissionTimeout: setting)
+    let request = Request(binding: binding, plan: singleContactPlan, permissionTimeout: setting)
 
     // when
     let decoded = try JSON.decode(Request.self, from: JSON.encode(request))

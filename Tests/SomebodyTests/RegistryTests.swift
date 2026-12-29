@@ -3,45 +3,44 @@ import Testing
 
 @testable import somebody
 
-struct RegistryTests {
+extension ProcessTests.RegistryTests {
   @Test func datedVanyaKeepsPrimaryAndRespectsCopies() throws {
     // given
     let home = temporaryURL()
     defer { try? FileManager.default.removeItem(at: home) }
     let registry = try Registry(home: home)
+    let vanya = ProfileSource.builtIn(.vanya)
     let now = try instant("2026-12-26T14:01:00Z")
     let tomorrow = now.addingTimeInterval(86_400)
 
     // when
-    let file = try registry.profileForInstall(.builtIn(.vanya), mode: .primary, now: now).url
+    let file = try registry.profileForInstall(vanya, mode: .primary, now: now)
     let first = try Input(file)
-    let again = try Input(
-      registry.profileForInstall(.builtIn(.vanya), mode: .primary, now: tomorrow)
-    )
-    let copy = try Input(registry.profileForInstall(.builtIn(.vanya), mode: .copy, now: tomorrow))
+    let again = try Input(registry.profileForInstall(vanya, mode: .primary, now: tomorrow))
+    let copy = try Input(registry.profileForInstall(vanya, mode: .copy, now: tomorrow))
+    let primaryAfterCopy = try registry.profileForInstall(vanya, mode: .primary, now: tomorrow)
 
     // then
+    #expect(first.digest == file.digest)
     #expect(first.url == again.url)
     #expect(first.digest == again.digest)
     #expect(first.plan == again.plan)
     #expect(first.summary.anchor == "2026-12-27")
     #expect(copy.summary.anchor == "2026-12-28")
     #expect(copy.url != first.url)
-    #expect(
-      try registry.profileForInstall(.builtIn(.vanya), mode: .primary, now: tomorrow).url == file
-    )
+    #expect(primaryAfterCopy.url == file.url)
 
     // when
-    let edited = try Data(contentsOf: file) + Data([10])
-    try edited.write(to: file)
+    let edited = try Data(contentsOf: file.url) + Data([10])
+    try edited.write(to: file.url)
 
     // then
-    #expect(try Input(file).digest != first.digest)
+    #expect(try ProfileFile(file.url).digest != first.digest)
     let error = try #require(throws: Problem.self) {
-      try registry.profileForInstall(.builtIn(.vanya), mode: .primary, now: tomorrow)
+      try registry.profileForInstall(vanya, mode: .primary, now: tomorrow)
     }
     #expect(error.message.contains("somebody install vanya --new"))
-    #expect(try Data(contentsOf: file) == edited)
+    #expect(try Data(contentsOf: file.url) == edited)
   }
 
   @Test func copiesNeverReplacePrimary() throws {
@@ -65,7 +64,7 @@ struct RegistryTests {
 
 // MARK: - Fixtures
 
-extension RegistryTests {
+extension ProcessTests.RegistryTests {
   private func makeInstallation(digest: String) -> Installation {
     let binding = InstallationBinding(udid: UUID(), token: UUID(), digest: digest)
     let device = Device(udid: binding.udid, name: "Name", runtime: "test", iOS: "26.5")
@@ -73,7 +72,7 @@ extension RegistryTests {
   }
 }
 
-extension RegistryTests {
+extension ProcessTests.RegistryTests {
   @Test func readsLegacyPrimaryWithoutRegeneratingIt() throws {
     // given
     let home = temporaryURL()

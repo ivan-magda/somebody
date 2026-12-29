@@ -28,29 +28,23 @@ struct ReportTests {
     #expect(report.description.contains("CPU"))
   }
 
-  @Test func retryDoesNotRedirectFailedCopiesToPrimary() throws {
+  @Test(arguments: [
+    (Outcome.failed, InstallMode.copy, "--new"),
+    (.partial, .copy, "--new"),
+    (.failed, .recreate, "--recreate"),
+  ])
+  func fileRetryPreservesInstallMode(status: Outcome, mode: InstallMode, flag: String) throws {
     // given
-    var report = try Report(Input(referenceProfile("dataset")))
+    let saved = try savedProfile("dataset")
+    defer { try? FileManager.default.removeItem(at: saved.url) }
+    var report = try Report(Input(saved.url))
+    report.status = status
 
     // when
-    report.finish(since: .now, recovery: .copy)
+    report.finish(since: .now, recovery: mode)
 
     // then
-    #expect(report.nextStep.hasSuffix(" --new"))
-
-    // when
-    report.status = .partial
-    report.finish(since: .now, recovery: .copy)
-
-    // then
-    #expect(report.nextStep.hasSuffix(" --new"))
-
-    // when
-    report.status = .failed
-    report.finish(since: .now, recovery: .recreate)
-
-    // then
-    #expect(report.nextStep.hasSuffix(" --recreate"))
+    #expect(report.nextStep.hasSuffix("\(saved.command) \(flag)"))
   }
 
   @Test func restoredAccessCanOnlyBeRetriedOnPrimary() throws {
@@ -74,20 +68,12 @@ struct ReportTests {
     #expect(report.nextStep.hasSuffix(" --new"))
     #expect(!report.nextStep.contains("Settings"))
   }
-}
 
-extension ReportTests {
   @Test func failedVanyaReplacementCanRetryTheSameCommand() throws {
     // given
-    let home = temporaryURL()
-    defer { try? FileManager.default.removeItem(at: home) }
-    let registry = try Registry(home: home)
-    let file = try registry.profileForInstall(
-      .builtIn(.vanya),
-      mode: .primary,
-      now: instant("2026-09-20T12:00:00Z")
-    )
-    var report = try Report(Input(file))
+    let saved = try savedProfile("persona")
+    defer { try? FileManager.default.removeItem(at: saved.url) }
+    var report = try Report(Input(saved.url))
 
     // when
     report.finish(since: .now, recovery: .primary, builtIn: .vanya)
@@ -99,7 +85,19 @@ extension ReportTests {
     report.finish(since: .now, recovery: .copy, builtIn: .vanya)
 
     // then
-    #expect(report.nextStep.contains(file.url.path))
-    #expect(report.nextStep.hasSuffix(" --new"))
+    #expect(report.nextStep.hasSuffix("\(saved.command) --new"))
+  }
+}
+
+// MARK: - Fixtures
+
+extension ReportTests {
+  private func savedProfile(_ example: String) throws -> (url: URL, command: String) {
+    let prefix = temporaryURL().path(percentEncoded: false)
+    let url = URL(filePath: prefix + " Ivan's profile.json")
+    try FileManager.default.copyItem(at: referenceProfile(example), to: url)
+
+    let command = #"somebody install '\#(prefix) Ivan'\''s profile.json'"#
+    return (url, command)
   }
 }

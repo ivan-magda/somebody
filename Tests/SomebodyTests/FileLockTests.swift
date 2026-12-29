@@ -3,7 +3,7 @@ import Testing
 
 @testable import somebody
 
-struct FileLockTests {
+extension ProcessTests.FileLockTests {
   @Test func lockCannotBeTakenUntilReleased() throws {
     // given
     let url = temporaryURL()
@@ -21,9 +21,7 @@ struct FileLockTests {
     #expect(!FileLock.isHeld(at: url))
     #expect(throws: Never.self) { try FileLock(at: url) }
   }
-}
 
-extension FileLockTests {
   @Test func releasingLastOwnerUnlocksFile() throws {
     // given
     let url = temporaryURL()
