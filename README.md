@@ -83,7 +83,7 @@ On the first run, Somebody creates a dedicated iPhone Simulator. A helper app on
 somebody install vanya
 ```
 
-1. Wait for `Ready` in Terminal. The first launch can take a few minutes. Watch the elapsed time and current step. Only respond when Somebody says **Action needed**. The helper runs and closes automatically. You don’t need to open it.
+1. Wait for `Ready` in Terminal. The first launch can take a few minutes. Watch the elapsed time and current step. Only respond when Somebody says **Action needed**. The helper runs and closes automatically. Open Somebody on the iPhone to see the last recorded check and its date. This does not import anything or request access. Keep the app installed. It stores the identifiers needed to recheck your records and safely remove this iPhone.
 2. In Xcode, select the `Somebody · Vanya` iPhone with the suffix shown in Terminal.
 3. Press **⌘R** to run your app. It requests its own permissions.
 

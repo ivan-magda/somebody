@@ -14,7 +14,7 @@ struct ImportStatus: View {
       Section {
         ForEach(Store.allCases, id: \.rawValue) { store in
           if let report = snapshot.stores[store], report.status != .skipped {
-            StoreRow(store: store, report: report)
+            StoreRow(store: store, report: report, isLive: true)
           }
         }
       } footer: {
@@ -88,9 +88,10 @@ struct ImportStatus: View {
 
 // MARK: - Store
 
-private struct StoreRow: View {
+struct StoreRow: View {
   let store: Store
   let report: StoreReport
+  let isLive: Bool
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -104,7 +105,7 @@ private struct StoreRow: View {
 
         Spacer()
 
-        if isInProgress {
+        if isLive && isInProgress {
           ProgressView()
             .controlSize(.small)
         }
@@ -114,13 +115,24 @@ private struct StoreRow: View {
           .accessibilityLabel("\(report.confirmed) of \(report.expected) verified")
       }
 
-      if let problem = report.errors.first {
+      if let problem = isLive ? report.errors.first : statusDetail {
         Text(problem)
           .font(.footnote)
           .foregroundStyle(.secondary)
       }
     }
     .padding(.vertical, 5)
+  }
+
+  private var statusDetail: String? {
+    switch report.status {
+    case .verified, .skipped: nil
+    case .changed: "Records changed or missing"
+    case .denied: "Access denied"
+    case .permission: "Access not confirmed"
+    case .uncertain: "Could not confirm the write"
+    default: "Not fully checked"
+    }
   }
 
   private var isInProgress: Bool {
