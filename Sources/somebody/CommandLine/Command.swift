@@ -4,6 +4,7 @@ enum Command: Equatable {
   case validate(URL)
   case install(ProfileSource, InstallMode)
   case list
+  case previewDeletion(InstallationTarget)
   case delete(InstallationTarget, skipConfirmation: Bool)
 
   init(_ arguments: [String]) throws {
@@ -56,22 +57,30 @@ extension Command {
     flags: [String],
     target: String
   ) throws -> Command {
-    let skip = flags.contains("--yes")
-    switch flags {
-    case [], ["--yes"]:
-      return .delete(.profile(ProfileSource(target)), skipConfirmation: skip)
+    let selection: InstallationTarget
+    let options = flags.filter { $0 != "--udid" }
+    switch options {
+    case [], ["--yes"], ["--dry-run"]:
+      break
+    default:
+      throw Problem(CLI.help)
+    }
 
-    case ["--udid"], ["--udid", "--yes"], ["--yes", "--udid"]:
-      guard let index = arguments.firstIndex(of: "--udid"),
+    if let index = arguments.firstIndex(of: "--udid") {
+      guard flags.count == options.count + 1,
         arguments.dropFirst(index + 1).first == target,
         let udid = UUID(uuidString: target)
       else {
         throw Problem("Pass the full device identifier after --udid.")
       }
-      return .delete(.device(udid), skipConfirmation: skip)
-
-    default:
-      throw Problem(CLI.help)
+      selection = .device(udid)
+    } else {
+      selection = .profile(ProfileSource(target))
     }
+
+    if options == ["--dry-run"] {
+      return .previewDeletion(selection)
+    }
+    return .delete(selection, skipConfirmation: options == ["--yes"])
   }
 }
