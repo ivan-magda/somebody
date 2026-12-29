@@ -58,7 +58,7 @@ Omit either `-a` option if you only use one client. Start a [new agent session](
 <details>
 <summary>Build from source</summary>
 
-Building from source requires Swift 6.2 or later.
+The CLI package requires Swift 6.2 or later. Building the Simulator helper requires Xcode 27.3 or later for the iOS 27.3 SDK.
 
 ```sh
 git clone https://github.com/ivan-magda/somebody.git
