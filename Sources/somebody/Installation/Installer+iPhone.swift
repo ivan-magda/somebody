@@ -7,32 +7,30 @@ extension Installer {
     report: inout Report,
     recovery: inout InstallMode
   ) async throws -> (Installation, isNew: Bool) {
-    if mode != .copy {
-      if let primary = try registry.primary(input.digest) {
-        report.device = primary.device
-        if let existing = try await existingInstallation(primary, on: simulator) {
-          report.device = existing.device
-          if existing.initialized {
-            report.status = .partial
-          }
-          return (existing, isNew: false)
+    if !mode.isCopy, let primary = try registry.primary(input.digest) {
+      report.device = primary.device
+      if let existing = try await existingInstallation(primary, on: simulator) {
+        report.device = existing.device
+        if existing.initialized {
+          report.status = .partial
         }
-
-        guard mode.replacesMissingPrimary(for: source) else {
-          recovery = .recreate
-          throw Problem("\(primary.device.label) is no longer in the Simulator inventory.")
-        }
-
-        report.device = nil
-        if mode == .primary {
-          Console.log("The previous iPhone was removed. Restoring the saved profile…")
-          report.warnings.append("The previous primary iPhone was removed.")
-        } else {
-          recovery = .recreate
-        }
-      } else if mode == .recreate {
-        throw Problem("No previous primary for this file. Omit --recreate.")
+        return (existing, isNew: false)
       }
+
+      guard mode.replacesMissingPrimary(for: source) else {
+        recovery = .recreate
+        throw Problem("\(primary.device.label) is no longer in the Simulator inventory.")
+      }
+
+      report.device = nil
+      if mode == .primary {
+        Console.log("The previous iPhone was removed. Restoring the saved profile…")
+        report.warnings.append("The previous primary iPhone was removed.")
+      } else {
+        recovery = .recreate
+      }
+    } else if mode == .recreate {
+      throw Problem("No previous primary for this file. Omit --recreate.")
     }
 
     let installation = try await createInstallation(on: simulator, report: &report)
@@ -41,7 +39,11 @@ extension Installer {
     }
     return (installation, isNew: true)
   }
+}
 
+// MARK: - Device selection
+
+extension Installer {
   private func existingInstallation(
     _ installation: Installation,
     on simulator: Simulator
@@ -62,13 +64,31 @@ extension Installer {
   ) async throws -> Installation {
     let token = UUID()
     let name = "Somebody · \(input.plan.name) · \(token.uuidString.prefix(6))"
-    Console.updateStatus("Creating a dedicated iPhone…")
-    let device = try await simulator.create(named: name)
+
+    let device: Device
+    let templateUDID: UUID?
+    if mode.usesClone {
+      let cache = TemplateCache(home: registry.folder)
+      let copy = try await cache.clone(named: name, on: simulator)
+      device = copy.device
+      templateUDID = copy.templateUDID
+    } else {
+      Console.updateStatus("Creating a dedicated iPhone…")
+      device = try await simulator.create(named: name)
+      templateUDID = nil
+    }
+
     report.device = device
+    report.templateUDID = templateUDID
 
     let binding = InstallationBinding(udid: device.udid, token: token, digest: input.digest)
-    let installation = Installation(binding: binding, device: device)
-    try registry.save(installation, new: mode == .copy)
+    let installation = Installation(
+      binding: binding,
+      device: device,
+      templateUDID: templateUDID
+    )
+
+    try registry.save(installation, new: mode.isCopy)
     return installation
   }
 }

@@ -27,4 +27,12 @@ if plutil -extract device json -o - "$work/install.json" >/dev/null 2>&1; then
     echo "Unexpected device before preflight" >&2
     exit 1
 fi
+
+result=0
+"$bin" install "$profile" --clone --json > "$work/clone.json" 2> "$work/progress" || result=$?
+test "$result" = 1
+test "$(plutil -extract status raw "$work/clone.json")" = failed
+grep -q 'Experimental --clone' "$work/progress"
+plutil -extract warnings.0 raw "$work/clone.json" | grep -q 'Safari'
+plutil -extract nextStep raw "$work/clone.json" | grep -q -- '--clone$'
 echo "CLI checks passed"

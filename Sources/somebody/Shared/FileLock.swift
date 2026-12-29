@@ -7,7 +7,11 @@ import Foundation
 final class FileLock {
   private var descriptor: Int32?
 
-  init(at url: URL) throws {
+  init(
+    at url: URL,
+    busyMessage: String =
+      "An installation is already running for this profile. Wait for it to finish."
+  ) throws {
     let descriptor = open(url.path, O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, 0o600)
     guard descriptor >= 0 else {
       throw Problem("Cannot open lock: \(String(cString: strerror(errno)))")
@@ -15,7 +19,7 @@ final class FileLock {
 
     guard flock(descriptor, LOCK_EX | LOCK_NB) == 0 else {
       close(descriptor)
-      throw Problem("An installation is already running for this profile. Wait for it to finish.")
+      throw Problem(busyMessage)
     }
 
     self.descriptor = descriptor

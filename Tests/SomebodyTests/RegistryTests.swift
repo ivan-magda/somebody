@@ -4,7 +4,8 @@ import Testing
 @testable import somebody
 
 extension ProcessTests.RegistryTests {
-  @Test func datedVanyaKeepsPrimaryAndRespectsCopies() throws {
+  @Test(arguments: [DeviceSource.fresh, .clone])
+  func datedVanyaKeepsPrimaryAndRespectsCopies(source: DeviceSource) throws {
     // given
     let home = temporaryURL()
     defer { try? FileManager.default.removeItem(at: home) }
@@ -17,7 +18,8 @@ extension ProcessTests.RegistryTests {
     let file = try registry.profileForInstall(vanya, mode: .primary, now: now)
     let first = try Input(file)
     let again = try Input(registry.profileForInstall(vanya, mode: .primary, now: tomorrow))
-    let copy = try Input(registry.profileForInstall(vanya, mode: .copy, now: tomorrow))
+    let copyFile = try registry.profileForInstall(vanya, mode: .copy(source), now: tomorrow)
+    let copy = try Input(copyFile)
     let primaryAfterCopy = try registry.profileForInstall(vanya, mode: .primary, now: tomorrow)
 
     // then
@@ -50,15 +52,22 @@ extension ProcessTests.RegistryTests {
     let registry = try Registry(home: home)
     let digest = "example"
     let primary = makeInstallation(digest: digest)
-    let copy = makeInstallation(digest: digest)
+    let template = UUID()
+    var copy = makeInstallation(digest: digest)
+    copy.templateUDID = template
 
     // when
     try registry.save(primary, new: false)
     try registry.save(copy, new: true)
+    let savedCopy = try JSON.read(
+      Installation.self,
+      at: home.appending(path: "copy-\(copy.device.id).json")
+    )
 
     // then
     #expect(try registry.primary(digest)?.binding == primary.binding)
     #expect(try registry.primary("other") == nil)
+    #expect(savedCopy.templateUDID == template)
   }
 }
 
@@ -113,5 +122,37 @@ extension ProcessTests.RegistryTests {
     #expect(validation == .validate(path))
     #expect(deletion == .delete(.file(path), skipConfirmation: false))
     #expect(installation == .install(.file(path), .primary))
+  }
+
+  @Test func newAndCloneSelectDifferentCopySources() throws {
+    // given
+    let source = ProfileSource.builtIn(.vanya)
+
+    // when
+    let fresh = try Command(["install", "vanya", "--new"])
+    let clone = try Command(["install", "vanya", "--clone", "--json"])
+
+    // then
+    #expect(fresh == .install(source, .copy(.fresh)))
+    #expect(clone == .install(source, .copy(.clone)))
+  }
+
+  @Test(arguments: [
+    ["install", "vanya", "--new"],
+    ["install", "vanya", "--recreate"],
+    ["validate", "vanya"],
+    ["delete", "vanya"],
+  ])
+  func rejectsCloneOnIncompatibleCommands(_ command: [String]) {
+    // given
+    let arguments = command + ["--clone"]
+
+    // when
+    let failure = #expect(throws: Problem.self) {
+      try Command(arguments)
+    }
+
+    // then
+    #expect(failure?.message == CLI.help)
   }
 }

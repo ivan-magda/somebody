@@ -9,6 +9,7 @@ struct Runtime: Decodable {
 
   let identifier: String
   let version: String
+  var buildversion: String?
   let isAvailable: Bool
   let supportedDeviceTypes: [DeviceType]?
   let supportedArchitectures: [String]?

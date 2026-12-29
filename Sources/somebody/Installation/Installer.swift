@@ -13,8 +13,12 @@ struct Installer {
   func run() async -> Report {
     let start = ContinuousClock.now
     var report = Report(input)
-    // The mode to suggest if this run fails. It changes as the run progresses.
-    var recovery: InstallMode = mode == .copy ? .copy : .primary
+    var recovery: InstallMode = mode.isCopy ? mode : .primary
+
+    if mode.usesClone {
+      Console.log(Self.cloneWarning)
+      report.warnings.append(Self.cloneWarning)
+    }
 
     do {
       let lock = try registry.lock(input.digest)
@@ -27,6 +31,8 @@ struct Installer {
         report: &report,
         recovery: &recovery
       )
+
+      try Task.checkCancellation()
       try await importRecords(
         to: installation,
         isNew: isNew,
@@ -48,6 +54,12 @@ struct Installer {
 // MARK: - Console and Simulator window
 
 extension Installer {
+  private static let cloneWarning = """
+    Experimental --clone: Clones may share Safari data. \
+    Calendar widgets may show another clone’s events. \
+    Use --new for a fresh iPhone.
+    """
+
   private var introduction: String {
     let recordCount = input.summary.counts.values.reduce(0, +)
     let records = "\(recordCount) \(recordCount == 1 ? "record" : "records")"

@@ -61,13 +61,15 @@ extension SimulatorTests {
     // when
     let automatic = InstallMode.primary.replacesMissingPrimary(for: bundled)
     let byPath = InstallMode.primary.replacesMissingPrimary(for: file)
-    let copy = InstallMode.copy.replacesMissingPrimary(for: bundled)
+    let copy = InstallMode.copy(.fresh).replacesMissingPrimary(for: bundled)
+    let clone = InstallMode.copy(.clone).replacesMissingPrimary(for: bundled)
     let explicit = InstallMode.recreate.replacesMissingPrimary(for: file)
 
     // then
     #expect(automatic)
     #expect(!byPath)
     #expect(!copy)
+    #expect(!clone)
     #expect(explicit)
   }
 }

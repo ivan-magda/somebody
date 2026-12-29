@@ -19,7 +19,9 @@ enum Command: Equatable {
     case ("install", []):
       self = .install(ProfileSource(argument), .primary)
     case ("install", ["--new"]):
-      self = .install(ProfileSource(argument), .copy)
+      self = .install(ProfileSource(argument), .copy(.fresh))
+    case ("install", ["--clone"]):
+      self = .install(ProfileSource(argument), .copy(.clone))
     case ("install", ["--recreate"]):
       self = .install(ProfileSource(argument), .recreate)
     case ("delete", []):

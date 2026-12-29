@@ -9,6 +9,7 @@ struct Report: Encodable {
   let summary: Summary
 
   var device: Device?
+  var templateUDID: UUID?
   var deviceTimeZone: String?
   var stores: [String: StoreReport]
   var errors: [String] = []
@@ -46,8 +47,10 @@ struct Report: Encodable {
     elapsedSeconds = start.duration(to: .now).seconds
     if let deviceTimeZone, deviceTimeZone != summary.timeZone {
       warnings.append(
-        "Profile time zone: \(summary.timeZone). iPhone: \(deviceTimeZone). "
-          + "Apps may show times in the iPhone’s zone."
+        """
+        Profile time zone: \(summary.timeZone). iPhone: \(deviceTimeZone). \
+        Apps may show times in the iPhone’s zone.
+        """
       )
     }
     nextStep = nextStep(recovery: recovery, builtIn: builtIn)
@@ -68,15 +71,30 @@ extension Report {
     }
 
     if status == .ready {
-      return accessHint(retry: retry)
-        ?? "Select \(device?.name ?? summary.name) in Xcode and run your app. "
-        + "It will request its own permissions."
+      if let hint = accessHint(retry: retry) {
+        return hint
+      }
+
+      let name = device?.name ?? summary.name
+      return """
+        Select \(name) in Xcode and run your app. \
+        It will request its own permissions.
+        """
     }
 
     switch recovery {
-    case .copy:
-      return "This copy is separate. The primary is unchanged. "
-        + "Start another copy with \(retry) --new"
+    case .copy(.fresh):
+      return """
+        This copy is separate. The primary is unchanged. \
+        Start another copy with \(retry) --new
+        """
+
+    case .copy(.clone):
+      return """
+        The primary is unchanged. Use --new for a fresh iPhone. \
+        To request another clone, run \(retry) --clone
+        """
+
     case .recreate:
       return "To create a replacement primary from these dates, run \(retry) --recreate"
     case .primary:
@@ -89,8 +107,10 @@ extension Report {
     guard !deniedStores.isEmpty else { return nil }
 
     let names = deniedStores.map { $0.rawValue.capitalized }.joined(separator: ", ")
-    return "Give Somebody full access to \(names) in Settings → Apps → Somebody on this iPhone. "
-      + "Retry with \(retry)"
+    return """
+      Give Somebody full access to \(names) in Settings → Apps → Somebody on this iPhone. \
+      Retry with \(retry)
+      """
   }
 
   private func recheckHint(retry: String) -> String {
@@ -106,10 +126,18 @@ extension Report {
 
 extension Report: CustomStringConvertible {
   var description: String {
+    let text: String
     if status == .ready, let device {
-      return readyDescription(device: device)
+      text = readyDescription(device: device)
+    } else {
+      text = detailedDescription
     }
-    return detailedDescription
+
+    guard let templateUDID else {
+      return text
+    }
+
+    return "\(text)\nTemplate UDID: \(templateUDID.uuidString)"
   }
 
   private func readyDescription(device: Device) -> String {
@@ -149,7 +177,7 @@ extension Report: CustomStringConvertible {
     }
 
     if let media = summary.mediaDescription {
-      lines.append("Planned " + media.lowercased())
+      lines.append("Planned \(media.lowercased())")
     }
     lines += warnings + errors
     lines.append(nextStep)
