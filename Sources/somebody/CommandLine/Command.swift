@@ -3,7 +3,7 @@ import Foundation
 enum Command: Equatable {
   case validate(URL)
   case install(ProfileSource, InstallMode)
-  case delete(ProfileSource, skipConfirmation: Bool)
+  case delete(InstallationTarget, skipConfirmation: Bool)
 
   init(_ arguments: [String]) throws {
     let flags = arguments.filter { $0.hasPrefix("-") && $0 != "--json" }
@@ -24,10 +24,8 @@ enum Command: Equatable {
       self = .install(ProfileSource(argument), .copy(.clone))
     case ("install", ["--recreate"]):
       self = .install(ProfileSource(argument), .recreate)
-    case ("delete", []):
-      self = .delete(ProfileSource(argument), skipConfirmation: false)
-    case ("delete", ["--yes"]):
-      self = .delete(ProfileSource(argument), skipConfirmation: true)
+    case ("delete", _):
+      self = try Self.deletion(arguments, flags: flags, target: argument)
     default:
       throw Problem(CLI.help)
     }
@@ -40,5 +38,33 @@ enum Command: Equatable {
 
     let options = Array(arguments.drop { $0 == "install" || $0 == "validate" || $0 == "delete" })
     return options == ["--help"] || options == ["-h"]
+  }
+}
+
+// MARK: - Deletion
+
+extension Command {
+  private static func deletion(
+    _ arguments: [String],
+    flags: [String],
+    target: String
+  ) throws -> Command {
+    let skip = flags.contains("--yes")
+    switch flags {
+    case [], ["--yes"]:
+      return .delete(.profile(ProfileSource(target)), skipConfirmation: skip)
+
+    case ["--udid"], ["--udid", "--yes"], ["--yes", "--udid"]:
+      guard let index = arguments.firstIndex(of: "--udid"),
+        arguments.dropFirst(index + 1).first == target,
+        let udid = UUID(uuidString: target)
+      else {
+        throw Problem("Pass the full device identifier after --udid.")
+      }
+      return .delete(.device(udid), skipConfirmation: skip)
+
+    default:
+      throw Problem(CLI.help)
+    }
   }
 }

@@ -223,7 +223,15 @@ Somebody keeps at most two templates per registry. Leave them shut down. To free
 
 ### Delete an iPhone
 
-**Deletion removes the entire primary iPhone, including apps and data you added.** Check the device name and UDID before confirming.
+**Deletion removes the entire selected iPhone, including apps and data you added.** Check the device name and UDID before confirming.
+
+Save the removal command printed by `install`. It includes the registry directory and full device ID, so you can use it from another terminal even if the profile file changes. It asks before deleting. For example:
+
+```sh
+SOMEBODY_HOME='/Users/me/QA State' somebody delete --udid 12345678-1234-4ABC-8234-1234567890AB
+```
+
+Use the iPhone's UDID, never the template's. A profile argument selects the **current primary**, even if you last installed a copy:
 
 ```sh
 somebody delete vanya
@@ -231,7 +239,7 @@ somebody delete vanya
 
 For a custom profile, pass the original file path, for example `somebody delete examples/minji.json`. If you set `SOMEBODY_HOME` during installation, use the same directory here.
 
-The JSON file and separate `--new` and `--clone` copies stay intact. To remove a copy, match its UDID in **Xcode → Open Developer Tool → Device Hub**.
+The JSON file and other iPhones stay intact. Use `--udid` to remove a specific `--new` or `--clone` copy. An unknown UDID is an error in the selected registry. If setup stopped before ownership could be verified, inspect the exact UDID in **Xcode → Open Developer Tool → Device Hub**.
 
 ## Documentation
 
@@ -278,6 +286,8 @@ With `--json`, progress goes to stderr and stdout contains one result. For valid
 | `ready` | 0 | The helper read back and verified every requested record. |
 | `partial` | 2 | Some records changed, disappeared or could not be verified. Check the reported fields before retrying. |
 | `failed` | 1 | Installation did not start or no records were written. |
+
+After installation, `removal` in the JSON report contains `udid`, `kind`, `stateDirectory` and the interactive `command` when available. Keep the command local to the Mac where you installed the iPhone.
 
 For scripts, `somebody delete vanya --yes --json` skips confirmation. Deletion requires `--yes` with `--json` or without a terminal. The command exits 0 for `deleted` or `absent` and 1 for `failed`.
 

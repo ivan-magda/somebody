@@ -20,11 +20,24 @@ extension Installer {
     }
     let plan = input.plan
     async let stagedMediaBytes = Self.stageMedia(of: plan, in: staging)
+    announceBoot(of: installation.device)
+    try await simulator.boot(installation.device)
+
+    // After boot we can check the receipt. Do not recommend deletion if it is missing.
+    report.removal = nil
     let (handoff, receipt) = try await prepareHelper(
       for: installation,
       on: simulator,
       grantsAccess: isAutomatic
     )
+
+    let entry = RegistryEntry(installation: installation, isCopy: mode.isCopy)
+    if let registered = try? registry.current(entry),
+      (try? registered.installation.checkDeletionTarget(installation.device)) != nil
+    {
+      report.removal = Removal(entry: registered, home: registry.folder)
+    }
+
     report.stagedMediaBytes = try await stagedMediaBytes
     report.observe(Snapshot(plan: input.plan, receipt: receipt))
 
@@ -140,8 +153,6 @@ extension Installer {
     grantsAccess: Bool
   ) async throws -> (Handoff, Receipt) {
     let device = installation.device
-    announceBoot(of: device)
-    try await simulator.boot(device)
 
     let handoff = try await prepareHandoff(for: installation, on: simulator)
 
