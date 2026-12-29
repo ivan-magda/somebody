@@ -83,9 +83,13 @@ On the first run, Somebody creates a dedicated iPhone Simulator. A helper app on
 somebody install vanya
 ```
 
-1. Wait for `Ready` in Terminal. The first launch can take a few minutes. Watch the elapsed time and current step. Only respond when Somebody says **Action needed**. The helper runs and closes automatically. Open Somebody on the iPhone to see the last recorded check and its date. This does not import anything or request access. Keep the app installed. It stores the identifiers needed to recheck your records and safely remove this iPhone.
+1. Wait for `Ready` in Terminal. The first launch can take a few minutes. Watch the elapsed time and current step. Only respond when Somebody says **Action needed**. The helper closes automatically after a successful check.
 2. In Xcode, select the `Somebody · Vanya` iPhone with the suffix shown in Terminal.
 3. Press **⌘R** to run your app. It requests its own permissions.
+
+**Why is Somebody on the iPhone?** Open it to see the last recorded check and its date. Opening it manually does not import anything or request access. Keep it installed so Somebody can recheck your records and verify this iPhone before deletion.
+
+To put the icon away, touch and hold Somebody, then choose **Remove App → Remove from Home Screen** if available. You can still open it in the App Library. Avoid **Delete App**, which removes the local record identifiers. Tested on iOS Simulator 27.3.
 
 <p align="center">
   <picture>
