@@ -31,8 +31,8 @@ struct LastRunView: View {
         }
         Text(nextStep)
 
-        if denied, let settings = URL(string: UIApplication.openSettingsURLString) {
-          Link("Review access in Settings", destination: settings)
+        if denied {
+          AccessSettingsLink()
         }
       }
 
@@ -95,7 +95,8 @@ extension LastRunView {
       return "Allow access in Settings, then repeat the check on your Mac."
     }
     if record.stores.values.contains(where: { $0.status == .changed }) {
-      return "Your changes were kept. Review the affected records in the report on your Mac."
+      return
+        "Some records differ or aren’t visible. Check access and review the report on your Mac."
     }
     return "Check the report on your Mac for the cause and recovery instructions."
   }

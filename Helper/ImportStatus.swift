@@ -71,7 +71,21 @@ struct ImportStatus: View {
     }
     Text("See the report on your Mac for affected records and next steps.")
 
-    if isAccessDenied, let settings = URL(string: UIApplication.openSettingsURLString) {
+    if isAccessDenied {
+      AccessSettingsLink()
+    }
+  }
+
+  private var isAccessDenied: Bool {
+    snapshot.stores.values.contains { $0.status == .denied }
+  }
+}
+
+// MARK: - Permission recovery
+
+struct AccessSettingsLink: View {
+  var body: some View {
+    if let settings = URL(string: UIApplication.openSettingsURLString) {
       VStack(alignment: .leading, spacing: 6) {
         Link("Review access in Settings", destination: settings)
         Text("If Settings opens on the main screen, choose Apps → Somebody.")
@@ -79,10 +93,6 @@ struct ImportStatus: View {
           .foregroundStyle(.secondary)
       }
     }
-  }
-
-  private var isAccessDenied: Bool {
-    snapshot.stores.values.contains { $0.status == .denied }
   }
 }
 
@@ -130,7 +140,7 @@ struct StoreRow: View {
     case .changed: "Records changed or missing"
     case .denied: "Access denied"
     case .permission: "Access not confirmed"
-    case .uncertain: "Could not confirm the write"
+    case .uncertain: "Could not verify these records"
     default: "Not fully checked"
     }
   }
