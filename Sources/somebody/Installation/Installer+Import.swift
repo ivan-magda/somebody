@@ -18,10 +18,14 @@ extension Installer {
         try? files.removeItem(at: staging)
       }
     }
+
     let plan = input.plan
-    async let stagedMediaBytes = Self.stageMedia(of: plan, in: staging)
-    announceBoot(of: installation.device)
-    try await simulator.boot(installation.device)
+    let reporter = progress
+    async let stagedMediaBytes = Self.stageMedia(of: plan, in: staging, progress: reporter)
+
+    let device = installation.device
+    report.bootSeconds = try await boot(device, isNew: isNew, on: simulator)
+    progress.show("Preparing Somebody on the iPhone…")
 
     // After boot we can check the receipt. Do not recommend deletion if it is missing.
     report.removal = nil
@@ -38,22 +42,41 @@ extension Installer {
       report.removal = Removal(entry: registered, home: registry.folder)
     }
 
+    progress.waitForMedia()
     report.stagedMediaBytes = try await stagedMediaBytes
     report.observe(Snapshot(plan: input.plan, receipt: receipt))
 
     try handoff.prepareFolder(movingFrom: staging)
     defer { try? files.removeItem(at: handoff.folder) }
-    if staging == nil && receipt.saved[.photos] == nil {
-      report.stagedMediaBytes = try await Self.stageMedia(of: input.plan, in: handoff.folder)
+    if staging == nil && !input.plan.media.isEmpty && receipt.saved[.photos] == nil {
+      progress.show("Preparing media…")
+      report.stagedMediaBytes = try await MediaRenderer.stage(
+        input.plan,
+        in: handoff.folder,
+        progress: progress
+      )
     }
 
     let assistant = PermissionAssistant(
       simulator: simulator,
       device: installation.device,
       handoff: handoff,
-      isAutomatic: isAutomatic
+      isAutomatic: isAutomatic,
+      progress: progress
     )
     try await launchHelper(receipt: receipt, assistant: assistant, report: &report)
+  }
+
+  private func boot(_ device: Device, isNew: Bool, on simulator: Simulator) async throws -> Double {
+    Console.log("\(device.label) · iOS \(device.iOS)")
+    if isNew && !mode.usesClone {
+      Console.log("First startup can take a few minutes. No action needed.")
+    }
+
+    progress.show("Starting iOS…")
+    let bootStart = ContinuousClock.now
+    try await simulator.boot(device, reportActivity: false)
+    return bootStart.duration(to: .now).seconds
   }
 
   private func makeStagingFolder() throws -> URL {
@@ -66,9 +89,13 @@ extension Installer {
     return folder
   }
 
-  private static func stageMedia(of plan: Plan, in folder: URL?) async throws -> Int {
+  private static func stageMedia(
+    of plan: Plan,
+    in folder: URL?,
+    progress: InstallProgress
+  ) async throws -> Int {
     guard let folder else { return 0 }
-    return try await MediaRenderer.stage(plan, in: folder)
+    return try await MediaRenderer.stage(plan, in: folder, progress: progress)
   }
 
   private func launchHelper(
@@ -87,10 +114,11 @@ extension Installer {
     let requestLock = try FileLock(at: handoff.request)
     defer { requestLock.unlock() }
 
-    Console.updateStatus("Installing and verifying data on \(device.name)…")
+    progress.show("Starting the import and verification…")
     var monitor = ProgressMonitor(
       handoff: handoff,
       device: device,
+      progress: progress,
       permissionLimit: request.permissionSeconds
     )
     defer { report.permissionSeconds = monitor.permissionSeconds }
@@ -121,9 +149,9 @@ extension Installer {
       try await assistant.simulator.startHelper(run: handoff.run, on: assistant.device)
       return try await withThrowingTaskGroup(of: Void.self) { group in
         defer { group.cancelAll() }
-        return try await monitor.waitForCompletion { isForPhotos in
+        return try await monitor.waitForCompletion { prompt in
           group.addTask {
-            await assistant.respondToPrompt(isForPhotos: isForPhotos, timeLimit: timeLimit)
+            await assistant.respondToPrompt(prompt, timeLimit: timeLimit)
           }
         }
       }
@@ -194,15 +222,6 @@ extension Installer {
     try await simulator.installHelper(on: device)
     let documents = try await simulator.documents(on: device)
     return Handoff(documents: documents, run: UUID())
-  }
-
-  private func announceBoot(of device: Device) {
-    if Console.isInteractive {
-      Console.log("iPhone: \(device.name) · iOS \(device.iOS)")
-      Console.updateStatus("Starting iOS…")
-    } else {
-      Console.log("\(device.label) · waiting for iOS \(device.iOS)")
-    }
   }
 
   /// Keep a receipt that an interrupted first run has already written.

@@ -8,6 +8,7 @@ struct ProgressMonitor {
 
   let handoff: Handoff
   let device: Device
+  let progress: InstallProgress
   let permissionLimit: Int
 
   /// The total time spent on permission prompts so far.
@@ -16,17 +17,16 @@ struct ProgressMonitor {
   private var message = ""
   private var isWaitingForPermission = false
   private var stepStart = ContinuousClock.now
-  private var nextReminder = ContinuousClock.now
 
-  init(handoff: Handoff, device: Device, permissionLimit: Int) {
+  init(handoff: Handoff, device: Device, progress: InstallProgress, permissionLimit: Int) {
     self.handoff = handoff
     self.device = device
+    self.progress = progress
     self.permissionLimit = permissionLimit
   }
 
-  /// Report every new permission prompt, and whether it is the one for Photos.
   mutating func waitForCompletion(
-    onPrompt: (_ isForPhotos: Bool) -> Void
+    onPrompt: (Snapshot) -> Void
   ) async throws -> Snapshot {
     stepStart = .now
     defer { finishStep() }
@@ -37,14 +37,13 @@ struct ProgressMonitor {
         if snapshot.message != message {
           startStep(snapshot)
           if isWaitingForPermission {
-            onPrompt(snapshot.isWaitingForPhotosPermission)
+            onPrompt(snapshot)
           }
         }
         if snapshot.done { return snapshot }
       }
 
       try checkTimeLimit()
-      remindAboutPermission()
       try await Task.sleep(
         for: isWaitingForPermission ? Self.permissionPollInterval : Self.pollInterval
       )
@@ -76,12 +75,7 @@ extension ProgressMonitor {
     message = snapshot.message
     isWaitingForPermission = snapshot.isWaitingForPermission
     stepStart = .now
-    nextReminder = stepStart + Console.updateInterval
-
-    let isWriting = snapshot.stores.values.contains { $0.status == .writing }
-    if isWriting && !isWaitingForPermission {
-      Console.updateStatus(message)
-    }
+    progress.observe(snapshot)
   }
 
   private mutating func finishStep() {
@@ -103,13 +97,5 @@ extension ProgressMonitor {
       Check permissions or restart this iPhone and retry.
       """
     )
-  }
-
-  private mutating func remindAboutPermission() {
-    guard isWaitingForPermission, ContinuousClock.now >= nextReminder else { return }
-
-    let elapsed = Int(stepStart.duration(to: .now).seconds)
-    Console.updateStatus("Waiting for iOS access · \(elapsed)s · \(device.name)")
-    nextReminder = .now + Console.updateInterval
   }
 }
