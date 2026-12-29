@@ -70,7 +70,7 @@ extension Installer {
       device = copy.device
       templateUDID = copy.templateUDID
     } else {
-      Console.updateStatus("Creating a dedicated iPhone…")
+      progress.show("Creating a dedicated iPhone…")
       device = try await simulator.create(named: name)
       templateUDID = nil
     }

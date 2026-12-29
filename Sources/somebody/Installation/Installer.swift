@@ -7,6 +7,7 @@ struct Installer {
   let source: ProfileSource
   let mode: InstallMode
 
+  let progress = InstallProgress()
   let files = FileManager.default
   let environment = ProcessInfo.processInfo.environment
 
@@ -25,6 +26,11 @@ struct Installer {
       defer { lock.unlock() }
       Console.log(introduction)
 
+      let reporter = progress
+      async let _: Void = reporter.refresh()
+      if !mode.usesClone {
+        progress.show("Checking Simulator…")
+      }
       let simulator = try await Simulator.preflight()
       let (installation, isNew) = try await findOrCreateInstallation(
         on: simulator,
@@ -39,6 +45,7 @@ struct Installer {
         on: simulator,
         report: &report
       )
+      progress.show("Opening Simulator…")
       await show(installation.device, on: simulator, report: &report)
     } catch is CancellationError {
       report.errors.append("Installation cancelled.")

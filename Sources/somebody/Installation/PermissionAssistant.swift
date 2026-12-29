@@ -10,19 +10,24 @@ struct PermissionAssistant: Sendable {
 
   /// Only a dedicated phone before its first helper launch is eligible for first-run UI setup.
   let isAutomatic: Bool
+  let progress: InstallProgress
 
   /// Try to answer a Photos prompt. If a prompt remains, ask the person at the Mac.
-  func respondToPrompt(isForPhotos: Bool, timeLimit: Int) async {
-    if isAutomatic && isForPhotos && timeLimit >= 60 {
-      Console.log(
-        "Setting up Photos automatically on \(device.name). This can take a few minutes."
-      )
+  func respondToPrompt(_ prompt: Snapshot, timeLimit: Int) async {
+    if isAutomatic && prompt.isWaitingForPhotosPermission && timeLimit >= 60 {
+      guard
+        progress.updatePrompt(
+          prompt.message,
+          phase: "Setting up Photos automatically · No action needed"
+        )
+      else { return }
+
       await runPhotoAccessTest(timeout: min(400, timeLimit - 15))
     }
 
     guard !Task.isCancelled,
       let snapshot = try? JSON.read(Snapshot.self, at: handoff.progress),
-      snapshot.isWaitingForPermission
+      snapshot.message == prompt.message, snapshot.isWaitingForPermission
     else {
       return
     }
@@ -31,7 +36,14 @@ struct PermissionAssistant: Sendable {
       snapshot.isWaitingForPhotosPermission
       ? "Choose Allow Full Access in the Photos prompt on this Simulator."
       : snapshot.message
-    Console.log("\(device.name) · \(instruction)")
+    guard
+      progress.updatePrompt(
+        prompt.message,
+        phase: "Waiting for your choice on \(device.name)",
+        instruction: "Action needed on \(device.name) · \(instruction)"
+      )
+    else { return }
+
     try? await simulator.show(device)
   }
 }

@@ -169,14 +169,16 @@ extension Simulator {
     }
   }
 
-  func boot(_ device: Device) async throws {
+  func boot(_ device: Device, reportActivity: Bool = true) async throws {
     // A fresh guest Mac can spend more than five minutes on migration.
+    let activity =
+      Console.isInteractive
+      ? "Starting iOS…"
+      : "\(device.name) · waiting for iOS to finish starting"
     try await Tool.simctl(
       ["bootstatus", device.id, "-b"],
       timeout: 600,
-      activity: Console.isInteractive
-        ? "Starting iOS…"
-        : "\(device.name) · waiting for iOS to finish starting"
+      activity: reportActivity ? activity : nil
     )
   }
 

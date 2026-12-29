@@ -11,14 +11,13 @@ enum Console {
     && !CommandLine.arguments.contains("--json")
 
   /// How often to repeat that a slow step is still running.
-  static let updateInterval = Duration.seconds(isInteractive ? 1 : 60)
+  static let updateInterval = Duration.seconds(isInteractive ? 1 : 30)
 
   private static let clearLine = "\r\u{1B}[2K"
 
   /// Print a line that stays on the screen.
   static func log(_ message: String) {
-    clearStatus()
-    write(message + "\n")
+    write((isInteractive ? clearLine : "") + message + "\n")
   }
 
   /// Replace the live status line.

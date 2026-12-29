@@ -18,6 +18,7 @@ struct Report: Encodable {
   var warnings: [String] = []
 
   var elapsedSeconds: Double = 0
+  var bootSeconds: Double?
   var permissionSeconds: Double = 0
   var stagedMediaBytes = 0
   var nextStep = ""

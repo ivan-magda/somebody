@@ -83,7 +83,7 @@ On the first run, Somebody creates a dedicated iPhone Simulator. A helper app on
 somebody install vanya
 ```
 
-1. Wait for `Ready` in Terminal. The first launch can take a few minutes. The helper runs and closes automatically. You don’t need to open it.
+1. Wait for `Ready` in Terminal. The first launch can take a few minutes. Watch the elapsed time and current step. Only respond when Somebody says **Action needed**. The helper runs and closes automatically. You don’t need to open it.
 2. In Xcode, select the `Somebody · Vanya` iPhone with the suffix shown in Terminal.
 3. Press **⌘R** to run your app. It requests its own permissions.
 
@@ -279,7 +279,7 @@ The helper checks iOS library properties. EXIF and QuickTime tags can differ. iO
 <details>
 <summary>JSON output and exit codes</summary>
 
-With `--json`, progress goes to stderr and stdout contains one result. For validation, `summary` lists counts, groups and estimated payload. The expanded `plan` uses UTC instants.
+With `--json`, progress goes to stderr and stdout contains one result. During installation, slow steps repeat every 30 seconds. The report separates total `elapsedSeconds` from `bootSeconds` (when startup completed) and `permissionSeconds`. Media preparation can overlap startup. For validation, `summary` lists counts, groups and estimated payload. The expanded `plan` uses UTC instants.
 
 | Install status | Exit | Meaning |
 | --- | ---: | --- |
