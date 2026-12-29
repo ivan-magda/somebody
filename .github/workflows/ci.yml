@@ -4,40 +4,26 @@ on:
   pull_request:
   push:
     branches: [main]
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  compatibility:
-    name: Swift package on macOS 26
+  test:
     runs-on: macos-26
     timeout-minutes: 15
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_26.0.1.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - run: swift --version
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '26.0'
+
       - run: swift test
-
-  check:
-    name: Check and package
-    runs-on: xcode-27
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - name: Set up Xcode and SwiftLint
-        run: ./Scripts/setup-ci.sh
-
-      - run: make check package
+      - run: ./Scripts/check-cli.sh "$(swift build --show-bin-path)/somebody"

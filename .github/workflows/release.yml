@@ -31,11 +31,16 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Xcode and SwiftLint
-        run: ./Scripts/setup-ci.sh
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '27.3'
 
       - name: Check and package
-        run: Scripts/release.sh "$GITHUB_REF_NAME" "$RUNNER_TEMP/release"
+        run: |
+          if ! command -v swiftlint >/dev/null; then
+            brew install swiftlint
+          fi
+          Scripts/release.sh "$GITHUB_REF_NAME" "$RUNNER_TEMP/release"
 
       - uses: actions/attest-build-provenance@v4
         with:

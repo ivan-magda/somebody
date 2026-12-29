@@ -11,7 +11,8 @@ if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
     exit 1
 fi
 
-make check package
+make check
+make package
 
 if [[ "$(.build/Somebody/somebody --version)" != "$version" ]]; then
     echo "Tag $tag must match the CLI version in CLI.swift." >&2
