@@ -8,6 +8,7 @@ extension Installer {
     recovery: inout InstallMode
   ) async throws -> (Installation, isNew: Bool) {
     if !mode.isCopy, let primary = try registry.primary(input.digest) {
+      report.device = primary.device
       if let device = try await simulator.existing(primary.device) {
         report.device = device
         if (try? primary.checkDeletionTarget(device)) != nil {
@@ -27,6 +28,7 @@ extension Installer {
         return (existing, isNew: false)
       }
 
+      report.device = nil
       guard mode.replacesMissingPrimary(for: source) else {
         recovery = .recreate
         throw Problem("\(primary.device.label) is no longer in the Simulator inventory.")
