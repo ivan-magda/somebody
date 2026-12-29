@@ -3,6 +3,11 @@ import Foundation
 enum InstallationTarget: Equatable {
   case profile(ProfileSource)
   case device(UUID)
+
+  var profilePath: String? {
+    guard case .profile(let source) = self else { return nil }
+    return source.fileURL?.path
+  }
 }
 
 /// The filename distinguishes a primary from a fresh copy with the same profile.

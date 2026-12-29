@@ -10,9 +10,9 @@ enum CLI {
 
     somebody validate PROFILE.json [--json]
     somebody install \(names)|PROFILE.json [--new | --clone | --recreate] [--json]
-    somebody delete \(names)|PROFILE.json [--yes] [--json]
+    somebody delete \(names)|PROFILE.json [--dry-run | --yes] [--json]
     somebody list [--json]
-    somebody delete --udid UUID [--yes] [--json]
+    somebody delete --udid UUID [--dry-run | --yes] [--json]
     somebody --version
 
     validate   Expand the profile locally without contacting Simulator.
@@ -21,7 +21,8 @@ enum CLI {
     list       Show registered iPhones and removal commands in the current SOMEBODY_HOME.
     delete     Delete the primary iPhone for a profile, including all apps and data.
     --udid     Select one registered iPhone by full UDID, including a copy.
-    --yes      Confirm deletion without prompting. Required for delete --json.
+    --dry-run  Preview the target without starting or deleting the iPhone.
+    --yes      Confirm deletion without prompting. Required to delete with --json.
     --new      Create a separate copy, keeping the primary iPhone intact.
     --clone    Experimental. Create a copy from a shared Simulator template.
                Safari data may be shared. Calendar widgets may show another clone’s events.
@@ -51,16 +52,12 @@ enum CLI {
         profilePath = file.path
         try validate(file, json: json)
       case .list:
-        let listing = try DeviceList(home: Registry.home)
-        if json {
-          try printJSON(listing)
-        } else {
-          print(listing)
-        }
+        try list(json: json)
+      case .previewDeletion(let target):
+        profilePath = target.profilePath
+        try await previewDeletion(target, json: json)
       case .delete(let target, let skipConfirmation):
-        if case .profile(let source) = target {
-          profilePath = source.fileURL?.path
-        }
+        profilePath = target.profilePath
         let confirmation = DeletionConfirmation(skip: skipConfirmation, json: json)
         try await delete(target, confirmation: confirmation, json: json)
       case .install(let source, let mode):
@@ -88,6 +85,15 @@ enum CLI {
 // MARK: - Commands
 
 extension CLI {
+  private static func list(json: Bool) throws {
+    let listing = try DeviceList(home: Registry.home)
+    if json {
+      try printJSON(listing)
+    } else {
+      print(listing)
+    }
+  }
+
   private static func validate(_ file: URL, json: Bool) throws {
     let input = try Input(file)
     if json {
@@ -140,6 +146,16 @@ extension CLI {
 // MARK: - Deletion
 
 extension CLI {
+  private static func previewDeletion(_ target: InstallationTarget, json: Bool) async throws {
+    let registry = Registry(reading: Registry.home)
+    let preview = try await registry.previewDeletion(for: target)
+    if json {
+      try printJSON(preview)
+    } else {
+      print(preview.message)
+    }
+  }
+
   private static func delete(
     _ target: InstallationTarget,
     confirmation: DeletionConfirmation,

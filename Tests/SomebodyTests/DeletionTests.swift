@@ -38,6 +38,43 @@ struct DeletionTests {
     #expect(throws: Problem.self) { try Command(arguments + ["--yes", "--yes"]) }
   }
 
+  @Test func previewNeverAuthorizesDeletion() throws {
+    // given
+    let id = UUID()
+    let args = ["delete", "--udid", id.uuidString, "--dry-run", "--json"]
+
+    // when
+    let exact = try Command(args)
+    let primary = try Command(["delete", "vanya", "--dry-run"])
+
+    // then
+    #expect(exact == .previewDeletion(.device(id)))
+    #expect(primary == .previewDeletion(.profile(.builtIn(.vanya))))
+    #expect(throws: Problem.self) { try Command(args + ["--yes"]) }
+    #expect(throws: Problem.self) { try Command(args + ["--dry-run"]) }
+    #expect(throws: Problem.self) { try Command(["delete", "vanya", "--yes", "--dry-run"]) }
+  }
+
+  @Test func previewOfCopyRequiresMatchingInventoryAndDefersReceiptCheck() throws {
+    // given
+    let copy = makeInstallation()
+    let entry = RegistryEntry(installation: copy, isCopy: true)
+    var renamed = copy.device
+    renamed.name = "Other"
+    let home = temporaryURL()
+
+    // when
+    let result = try DeletionPreview(entry: entry, current: copy.device, home: home)
+
+    // then
+    #expect(result.removal.kind == "copy")
+    #expect(result.removal.udid == copy.device.udid)
+    #expect(!result.ownershipVerified)
+    #expect(throws: Problem.self) {
+      try DeletionPreview(entry: entry, current: renamed, home: home)
+    }
+  }
+
   @Test func missingPrimaryDoesNotCreateVanyaOrAskForConfirmation() async throws {
     // given
     let home = temporaryURL()

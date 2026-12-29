@@ -15,6 +15,13 @@ test "$(plutil -extract status raw "$work/list.json")" = listed
 test "$(plutil -extract devices json -o - "$work/list.json")" = '[]'
 test ! -e "$SOMEBODY_HOME"
 
+result=0
+"$bin" delete "$PWD/$profile" --dry-run --json > "$work/preview.json" || result=$?
+test "$result" = 1
+test "$(plutil -extract status raw "$work/preview.json")" = failed
+test "$(plutil -extract profilePath raw "$work/preview.json")" -ef "$profile"
+test ! -e "$SOMEBODY_HOME"
+
 "$bin" install --help >/dev/null
 "$bin" validate --help >/dev/null
 "$bin" validate "$profile" --json > "$work/plan.json"

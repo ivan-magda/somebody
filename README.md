@@ -237,6 +237,8 @@ Save the removal command printed by `install`. It includes the registry director
 SOMEBODY_HOME='/Users/me/QA State' somebody delete --udid 12345678-1234-4ABC-8234-1234567890AB
 ```
 
+Append `--dry-run` to the removal command to preview the name, UDID, registry and consequences. This checks the Simulator inventory without booting the iPhone, deleting data or clearing registrations. It also works with a profile argument. `--dry-run --json` returns `status: "preview"` and `ownershipVerified: false` for a matching target. A missing or mismatched target fails. Use the UDID from the preview for the actual deletion, which rechecks the device and its receipt. Preview and `--yes` cannot be combined.
+
 Use the iPhone's UDID, never the template's. A profile argument selects the **current primary**, even if you last installed a copy:
 
 ```sh
@@ -297,7 +299,7 @@ Retry commands in the install report include the same registry directory, even i
 
 After installation, `removal` in the JSON report contains `udid`, `kind`, `stateDirectory` and the interactive `command` when available. Keep the command local to the Mac where you installed the iPhone.
 
-For scripts, `somebody delete vanya --yes --json` skips confirmation. Deletion requires `--yes` with `--json` or without a terminal. The command exits 0 for `deleted` or `absent` and 1 for `failed`.
+For scripts, `somebody delete vanya --yes --json` skips confirmation. Actual deletion requires `--yes` with `--json` or without a terminal. The command exits 0 for `deleted` or `absent` and 1 for `failed`.
 
 </details>
 
